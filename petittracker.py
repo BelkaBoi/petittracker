@@ -1730,11 +1730,34 @@ try {
     Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue
     if (-not $NoRestart) {
-        try {
-            Start-Process -FilePath $Destination -WorkingDirectory (Split-Path -Parent $Destination)
-            Write-UpdateLog "restarted $Destination"
-        } catch {
-            Write-UpdateLog ("restart failed: " + $_.Exception.Message)
+        $mutexName = 'PetitTrackerByBelkaMutex'
+        $mutexDeadline = (Get-Date).AddSeconds(30)
+        while ((Get-Date) -lt $mutexDeadline) {
+            try {
+                $mutex = [System.Threading.Mutex]::OpenExisting($mutexName)
+                $mutex.Dispose()
+                Start-Sleep -Milliseconds 200
+            } catch {
+                break
+            }
+        }
+        $started = $false
+        for ($attempt = 1; $attempt -le 20; $attempt++) {
+            try {
+                Start-Process -FilePath $Destination -WorkingDirectory (Split-Path -Parent $Destination)
+                Start-Sleep -Milliseconds 1000
+                if (Get-Process -Name $exeName -ErrorAction SilentlyContinue) {
+                    $started = $true
+                    Write-UpdateLog "restarted $Destination"
+                    break
+                }
+            } catch {
+                Write-UpdateLog ("restart attempt failed: " + $_.Exception.Message)
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $started) {
+            Write-UpdateLog "restart failed after retries"
             $exitCode = 1
         }
     }
