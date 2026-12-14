@@ -11,3 +11,12 @@ PetitTracker-Android/build/
 PetitTracker-Android/keystore/
 PetitTracker-Android/local.properties
 .multitool/
+*.jks
+*.keystore
+*.p12
+.gradle/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.idsig

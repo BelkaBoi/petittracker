@@ -1,19 +1,17 @@
 # PetitTracker
 
-[github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker)
+[github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
 
 Windows and Android tracker for Petit Planet Star Codes. Polls the EU trading API every 5 seconds, shows code cards over other apps, and keeps a daily list of kept and banned codes.
 
-## GitHub repository description
+## Download
 
-> Windows + Android tracker for Petit Planet Star Codes: 5s EU polling, overlay alerts with amount and price/item, Keep/Sold out daily lists, custom accent colors, and OTA updates.
-
-## Artifacts
-
-- Windows: `dist\PetitTracker.exe`
-- Android: `PetitTracker-Android\dist\PetitTracker.apk`
+- Windows: [PetitTracker.exe](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.exe)
+- Android: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
 
 Both are sideload/debug-signed builds for personal use.
+
+Local builds write their outputs to `dist/`, which is intentionally ignored by git. A clean clone has no `dist/` binaries until you build them or download a release.
 
 ## Features
 
@@ -28,7 +26,7 @@ Both are sideload/debug-signed builds for personal use.
 
 ## Windows
 
-Run `dist\PetitTracker.exe`, or from source:
+Run the downloaded `PetitTracker.exe`, or a local `dist\PetitTracker.exe` after building. From source:
 
 ```powershell
 python petittracker.py
@@ -42,11 +40,11 @@ Build the exe:
 .\build-exe.ps1
 ```
 
-Requires Python 3 and PyInstaller (the script uses `python -m PyInstaller`). The result is `dist\PetitTracker.exe`.
+Requires Python 3 and PyInstaller. The output is `dist\PetitTracker.exe` (not committed).
 
 ## Android
 
-Install `PetitTracker-Android\dist\PetitTracker.apk`, or:
+Install the downloaded `PetitTracker.apk` or a local `PetitTracker-Android\dist\PetitTracker.apk` after building, or:
 
 ```powershell
 adb install -r PetitTracker-Android\dist\PetitTracker.apk
@@ -63,10 +61,10 @@ The Android build targets **API 37 / Android 17**, minSdk 26. The top-left `☰`
 
 ## OTA updates
 
-OTA uses GitHub Releases from `BelkaBoi/petittracker`. The repository is already configured in:
+OTA uses GitHub Releases from `BelkaBoi/petittracker`.
 
-- Windows: `update_config.json` next to the exe
-- Android: `PetitTracker-Android\app\src\main\res\values\strings.xml`
+- Windows: `BelkaBoi/petittracker` is embedded as the default update repository. An optional `update_config.json` next to the exe can override the repository or asset name.
+- Android: the repository is compiled into `PetitTracker-Android\app\src\main\res\values\strings.xml`.
 
 ### Publish a release
 
@@ -75,13 +73,14 @@ Create a public GitHub release with a tag higher than the current version, for e
 - `PetitTracker.exe`
 - `PetitTracker.apk`
 
-The app checks `https://api.github.com/repos/BelkaBoi/petittracker/releases/latest`, compares the tag with the local version, downloads the matching asset, and asks to install it. Android uses `DownloadManager` and opens the system installer; the user must allow installs from this app. Windows starts a small PowerShell updater that waits for the tracker to exit, replaces the exe, and restarts it. Put the exe in a writable folder for this to work.
+The Windows exe checks `https://api.github.com/repos/BelkaBoi/petittracker/releases/latest` even when downloaded without `update_config.json`. The Android app performs the same check. Each app compares the latest tag with its local version, downloads the matching asset, and asks to install it. Android uses `DownloadManager` and opens the system installer; the user must allow installs from this app. Windows starts a small PowerShell updater that waits for the tracker to exit, replaces the exe, and restarts it. Put the exe in a writable folder for this to work.
 
 ### Versioning and signing
 
 - Windows version: `APP_VERSION` in `petittracker.py`.
 - Android version: `versionName`/`versionCode` in the manifest, `app/build.gradle`, and `build-apk.ps1`.
-- Android updates must be signed with the same key. The build reuses `PetitTracker-Android\keystore\petittracker.jks`. Keep that file private and backed up; do not publish it.
+- Android updates must be signed with the same key. The build uses `PetitTracker-Android\keystore\petittracker.jks`, which is intentionally ignored by git and must be kept in a private backup.
+- `build-apk.ps1` fails if that keystore is missing. On a fresh clone, use `.\build-apk.ps1 -CreateDebugKey` only if you accept a new install-only key that cannot update over the published APK.
 - Public repositories only; private GitHub releases are not supported.
 
 ## Build
@@ -93,7 +92,7 @@ cd PetitTracker-Android
 .\build-apk.ps1
 ```
 
-The script uses SDK 37 if installed and falls back to SDK 34; it writes `dist\PetitTracker.apk`.
+The script uses SDK 37 if installed and falls back to SDK 34; it writes `dist\PetitTracker.apk` (ignored by git). If the private keystore is absent, the build stops with an explanation; pass `-CreateDebugKey` to generate a new one for a fresh installation.
 
 ## Notes
 

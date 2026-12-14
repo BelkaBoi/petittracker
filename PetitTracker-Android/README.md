@@ -1,12 +1,14 @@
 # PetitTracker — Android
 
-[github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker)
+[github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
 
 Android 17 port of PetitTracker. Polls the EU trading API every 5 seconds and shows Star Codes in overlays over other apps.
 
 ## APK
 
-`dist/PetitTracker.apk` — version 2.0.1, versionCode 3, target SDK 37.
+Download: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
+
+Local build output: `dist/PetitTracker.apk` — version 2.0.1, versionCode 3, target SDK 37. `dist/` is ignored by git.
 
 Debug-signed for sideloading. Install with:
 
@@ -49,9 +51,11 @@ or copy the APK to the phone and allow installs from unknown sources.
 
 ## OTA updates
 
-The public GitHub repository is already configured as `BelkaBoi/petittracker` in `app/src/main/res/values/strings.xml`.
+The public GitHub repository is compiled into `app/src/main/res/values/strings.xml` as `BelkaBoi/petittracker`.
 
-Publish a release with a higher tag and attach `PetitTracker.apk`. The app checks the latest release, downloads the APK through `DownloadManager`, and opens the system installer. The user must allow installs from this app. Keep the same signing key so updates install over the old APK.
+Publish a release with a higher tag and attach `PetitTracker.apk`. The app checks the latest release, downloads the APK through `DownloadManager`, and opens the system installer. The user must allow installs from this app.
+
+Android updates must use the same signing key so they install over the existing APK. The keystore is intentionally not in git; see the signing note below.
 
 ## Build
 
@@ -61,11 +65,19 @@ Manual build using SDK 37 (falls back to SDK 34):
 .\build-apk.ps1
 ```
 
-The script writes `dist/PetitTracker.apk` and reuses `keystore/petittracker.jks` for stable update signing.
+The script writes `dist/PetitTracker.apk` and uses `keystore/petittracker.jks` for stable update signing.
 
-Android Studio / Gradle: open this folder and sync. The project uses AGP 8.13.0, compileSdk 37, targetSdk 37, no AndroidX dependencies.
+The keystore is intentionally ignored by git. If `keystore/petittracker.jks` is missing, the build stops. Restore it from your private backup to build an update-compatible APK, or run:
 
-The internal Android package ID remains `com.belka.petitplanettracker` so this release installs over the previous version.
+```powershell
+.\build-apk.ps1 -CreateDebugKey
+```
+
+Use `-CreateDebugKey` only for a fresh install-only build; a new key cannot update over an APK signed with the old key.
+
+Android Studio / Gradle: open this folder and sync. The project uses AGP 8.13.0, compileSdk 37, targetSdk 37, no AndroidX dependencies. `local.properties` is machine-specific and ignored.
+
+The internal Android package ID remains `com.belka.petitplanettracker` so this release installs over the previous version when signed with the same key.
 
 ## Limitations
 

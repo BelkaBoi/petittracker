@@ -1676,7 +1676,7 @@ def compare_versions(left, right):
 
 
 def load_update_config():
-    config = {"github_repo": "", "asset_name": "PetitTracker.exe"}
+    config = {"github_repo": "BelkaBoi/petittracker", "asset_name": "PetitTracker.exe"}
     if os.path.exists(UPDATE_CONFIG_PATH):
         try:
             with open(UPDATE_CONFIG_PATH, encoding="utf-8") as f:

@@ -1,3 +1,7 @@
+param(
+    [switch]$CreateDebugKey
+)
+
 $ErrorActionPreference = 'Stop'
 
 $project = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -72,6 +76,9 @@ if ($LASTEXITCODE -ne 0) { throw 'jar update failed' }
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 if (-not (Test-Path $keystore)) {
+    if (-not $CreateDebugKey) {
+        throw "Missing signing keystore: $keystore. Restore the private keystore, or run with -CreateDebugKey to make a new install-only key. A new key cannot update over an APK signed with the old key."
+    }
     & $keytool -genkeypair -keystore $keystore -alias androiddebugkey -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
     if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
 }
