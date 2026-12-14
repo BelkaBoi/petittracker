@@ -68,7 +68,7 @@ OTA uses GitHub Releases from `BelkaBoi/petittracker`.
 
 ### Publish a release
 
-Create a public GitHub release with a tag higher than the current version, for example `v2.0.2`, and attach:
+Create a public GitHub release with a tag higher than the current version, for example `v2.0.3`, and attach:
 
 - `PetitTracker.exe`
 - `PetitTracker.apk`
