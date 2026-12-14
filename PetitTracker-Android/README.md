@@ -8,7 +8,7 @@ Android 17 port of PetitTracker — a gameta.gg offers tracker. Polls the public
 
 Download: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
 
-Local build output: `dist/PetitTracker.apk` — version 2.0.3, versionCode 5, target SDK 37. `dist/` is ignored by git.
+Local build output: `dist/PetitTracker.apk` — version 2.0.4, versionCode 6, target SDK 37. `dist/` is ignored by git.
 
 Debug-signed for sideloading. Install with:
 
