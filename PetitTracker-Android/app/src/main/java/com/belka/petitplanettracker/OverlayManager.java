@@ -20,7 +20,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -44,6 +43,7 @@ final class OverlayManager {
     private final ArrayDeque<Rack> queue = new ArrayDeque<>();
     private final Map<String, CardWindow> statusCards = new HashMap<>();
 
+    private final int referenceWidth;
     private final int defaultWidth;
     private int alertWidth;
     private int alertHeight;
@@ -58,10 +58,14 @@ final class OverlayManager {
         this.fallback = fallback;
         this.windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         int screen = OverlayGestures.screenSize(context)[0];
-        int maxWidth = Math.max(dp(180), screen - dp(16));
-        defaultWidth = Math.max(
+        int maxWidth = Math.max(dp(110), screen - dp(16));
+        referenceWidth = Math.max(
             dp(180),
             Math.min(Math.min(dp(280), Math.round(screen * 0.76f)), maxWidth)
+        );
+        defaultWidth = Math.max(
+            dp(110),
+            Math.min(Math.round(referenceWidth * 0.5f), maxWidth)
         );
         alertWidth = defaultWidth;
         alertHeight = -1;
@@ -105,7 +109,6 @@ final class OverlayManager {
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText("Star Code", rack.code));
         }
-        Toast.makeText(context, "Copied " + rack.code, Toast.LENGTH_SHORT).show();
         dismiss(true);
     }
 
@@ -184,6 +187,14 @@ final class OverlayManager {
     private CardWindow createCard(Rack rack, boolean status, int width, int height, int x, int y) {
         int accent = AppSettings.accent(context);
         TextScaleGroup texts = new TextScaleGroup();
+        int[] screen = screenSize();
+        width = Math.max(1, Math.min(width, screen[0]));
+        if (height > 0) {
+            height = Math.max(1, Math.min(height, screen[1]));
+        }
+        x = clamp(x, 0, Math.max(0, screen[0] - width));
+        int reservedHeight = height > 0 ? height : Math.min(dp(120), screen[1]);
+        y = clamp(y, 0, Math.max(0, screen[1] - reservedHeight));
         FrameLayout root = new FrameLayout(context);
 
         ScrollView scroll = new ScrollView(context);
@@ -194,10 +205,10 @@ final class OverlayManager {
         background.setStroke(dp(1), STROKE);
         scroll.setBackground(background);
 
-        int padH = status ? dp(10) : dp(12);
+        int padH = dp(8);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(padH, dp(8), padH, dp(26));
+        content.setPadding(padH, dp(6), padH, dp(24));
         scroll.addView(content, new ScrollView.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -321,8 +332,8 @@ final class OverlayManager {
             root,
             params,
             resizeGrip,
-            dp(170),
-            dp(78),
+            Math.min(dp(110), screen[0]),
+            Math.min(dp(64), screen[1]),
             (newWidth, newHeight) -> {
                 if (status) {
                     statusWidth = newWidth;
@@ -357,7 +368,7 @@ final class OverlayManager {
         shape.setColor(background);
         shape.setCornerRadius(dp(10));
         button.setBackground(shape);
-        button.setPadding(dp(8), dp(4), dp(8), dp(4));
+        button.setPadding(dp(4), dp(4), dp(4), dp(4));
         button.setMinWidth(0);
         button.setMinimumWidth(0);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -383,11 +394,15 @@ final class OverlayManager {
     }
 
     private float scaleForWidth(int width) {
-        if (defaultWidth <= 0) {
+        if (referenceWidth <= 0) {
             return 1f;
         }
-        float scale = (float) width / (float) defaultWidth;
-        return Math.max(0.72f, Math.min(1.45f, scale));
+        float scale = (float) width / (float) referenceWidth;
+        return Math.max(0.55f, Math.min(1.45f, scale));
+    }
+
+    private int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private String rackInfo(Rack rack) {

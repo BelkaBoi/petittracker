@@ -146,6 +146,7 @@ final class MenuOverlay {
                 }
             );
         }
+        fitWindowToScreen();
         try {
             windowManager.addView(root, params);
             attached = true;
@@ -424,6 +425,15 @@ final class MenuOverlay {
         hintParams.topMargin = dp(16);
         content.addView(hint, hintParams);
 
+        Button closeButton = actionButton("Close app", 0xFFC0392B, 0xFFFFFFFF);
+        closeButton.setOnClickListener(v -> closeApp());
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        closeParams.topMargin = dp(16);
+        content.addView(closeButton, closeParams);
+
         refreshModes();
         refreshStatus();
         refreshPermissions();
@@ -565,6 +575,37 @@ final class MenuOverlay {
         refreshStatus();
     }
 
+    private void closeApp() {
+        synchronized (TrackerService.selectedIds) {
+            TrackerService.selectedIds.clear();
+        }
+        try {
+            context.stopService(new Intent(context, TrackerService.class));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void fitWindowToScreen() {
+        if (params == null) {
+            return;
+        }
+        if (menuHidden) {
+            params.width = WindowManager.LayoutParams.WRAP_CONTENT;
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            return;
+        }
+        int screenWidth = screenWidthPx();
+        int screenHeight = screenHeightPx();
+        int minWidth = Math.min(dp(200), screenWidth);
+        int minHeight = Math.min(dp(160), screenHeight);
+        menuWidthPx = Math.max(minWidth, Math.min(menuWidthPx, screenWidth));
+        menuHeightPx = Math.max(minHeight, Math.min(menuHeightPx, screenHeight));
+        params.width = menuWidthPx;
+        params.height = menuHeightPx;
+        params.x = clamp(params.x, 0, Math.max(0, screenWidth - menuWidthPx));
+        params.y = clamp(params.y, 0, Math.max(0, screenHeight - menuHeightPx));
+    }
+
     private void hideMenu() {
         if (menuHidden) {
             return;
@@ -592,8 +633,7 @@ final class MenuOverlay {
         resizeGrip.setVisibility(View.VISIBLE);
         handleButton.setVisibility(View.GONE);
         if (params != null) {
-            params.width = menuWidthPx;
-            params.height = menuHeightPx;
+            fitWindowToScreen();
             try {
                 windowManager.updateViewLayout(root, params);
             } catch (Exception ignored) {

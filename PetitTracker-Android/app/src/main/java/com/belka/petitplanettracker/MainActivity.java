@@ -36,6 +36,7 @@ public final class MainActivity extends Activity {
     private Button startButton;
     private boolean notificationAsked;
     private boolean launched;
+    private boolean launchCheckDone;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +52,10 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         UpdateManager.setForegroundActivity(this);
+        if (!launchCheckDone) {
+            launchCheckDone = true;
+            UpdateManager.checkNow(this);
+        }
         UpdateManager.installIfReady(this);
         refreshPermissions();
     }
@@ -321,7 +326,35 @@ public final class MainActivity extends Activity {
         appInfoParams.topMargin = dp(10);
         card.addView(appInfo, appInfoParams);
 
+        Button tutorial = new Button(this);
+        tutorial.setAllCaps(false);
+        tutorial.setText("Watch tutorial");
+        tutorial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tutorial.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tutorial.setTextColor(AppSettings.textOn(accent));
+        tutorial.setBackground(rounded(accent, dp(10)));
+        tutorial.setPadding(dp(10), dp(6), dp(10), dp(6));
+        tutorial.setOnClickListener(v -> openTutorial());
+        LinearLayout.LayoutParams tutorialParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        tutorialParams.topMargin = dp(8);
+        card.addView(tutorial, tutorialParams);
+
         parent.addView(card, cardParams);
+    }
+
+    private void openTutorial() {
+        try {
+            startActivity(new Intent(this, TutorialActivity.class));
+        } catch (Exception exception) {
+            Toast.makeText(
+                this,
+                "Could not open tutorial",
+                Toast.LENGTH_SHORT
+            ).show();
+        }
     }
 
     private void refreshPermissions() {

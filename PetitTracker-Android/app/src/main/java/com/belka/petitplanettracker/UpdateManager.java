@@ -64,6 +64,14 @@ final class UpdateManager {
         }
     }
 
+    static void checkNow(Context context) {
+        if (checking) {
+            return;
+        }
+        checked = false;
+        check(context);
+    }
+
     static void periodicCheck(Context context) {
         if (checking) {
             return;

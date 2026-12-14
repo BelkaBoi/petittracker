@@ -1,37 +1,185 @@
-# PetitTracker
+<!-- Improved compatibility of back to top link -->
+<a id="readme-top"></a>
 
-[github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
+<!-- PROJECT SHIELDS -->
+[![Release][release-shield]][release-url]
+[![Stars][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
+[![Windows][windows-shield]][release-url]
+[![Android][android-shield]][release-url]
+[![Linux][linux-shield]][release-url]
 
-**gameta.gg offers tracker for Petit Planet on Windows, Android and Linux.** It polls the public EU trading offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of kept and banned codes.
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <a href="https://github.com/BelkaBoi/petittracker">
+    <img src="petittrackericon.svg" alt="PetitTracker icon" width="120" height="120">
+  </a>
 
-## What it is
+  <h3 align="center">PetitTracker</h3>
 
-PetitTracker is a read-only client for the public **gameta.gg Petit Planet trading offers API**. It does not sign in, does not use a game account, does not read the game client, and does not inject into the game. It only sends GET requests to the public offers endpoints and to GitHub for update checks.
+  <p align="center">
+    A gameta.gg offers tracker for Petit Planet on Windows, Android and Linux.
+    <br />
+    Watches the public EU trading offers feed, alerts you with Star Code cards, and keeps a daily Kept/Banned list.
+    <br />
+    <br />
+    <a href="#getting-started"><strong>Explore the docs »</strong></a>
+    <br />
+    <br />
+    <a href="https://www.youtube.com/watch?v=qpUVroPedQk">View Demo</a>
+    &middot;
+    <a href="https://github.com/BelkaBoi/petittracker/issues/new?labels=bug">Report Bug</a>
+    &middot;
+    <a href="https://github.com/BelkaBoi/petittracker/issues/new?labels=enhancement">Request Feature</a>
+  </p>
+</div>
 
-PetitTracker is not affiliated with gameta.gg or Petit Planet. The API is unofficial and can change at any time.
+<!-- TABLE OF CONTENTS -->
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li>
+      <a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+      </ul>
+    </li>
+    <li><a href="#demo">Demo</a></li>
+    <li><a href="#usage">Usage</a></li>
+    <li><a href="#how-it-works">How It Works</a></li>
+    <li><a href="#permissions-and-restricted-settings">Permissions and Restricted Settings</a></li>
+    <li><a href="#ota-updates">OTA Updates</a></li>
+    <li><a href="#build">Build</a></li>
+    <li><a href="#project-structure">Project Structure</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#license">License</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="#acknowledgments">Acknowledgments</a></li>
+  </ol>
+</details>
 
-## Where the codes come from
+<!-- ABOUT THE PROJECT -->
+## About The Project
+
+[![PetitTracker product video preview][video-preview]][video-url]
+
+PetitTracker is a read-only client for the public **gameta.gg Petit Planet trading offers API**. It polls the EU offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of codes you kept or marked as sold out. It does not sign in, does not use a game account, and does not read or inject into the game client.
+
+Here's why it exists:
+* You want new Star Codes without refreshing gameta.gg by hand.
+* You want alerts over the game on Android, or beside it on Windows and Linux.
+* You want a daily Kept/Banned list, cooldowns, and searchable filters instead of a wall of codes.
+* You want the same private, read-only tracker on desktop and phone.
+
+PetitTracker is not affiliated with gameta.gg or Petit Planet. The public API is unofficial and can change at any time.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+### Built With
+
+* [![Python][python-shield]][python-url]
+* [![Tkinter][tkinter-shield]][tkinter-url]
+* [![Java][java-shield]][java-url]
+* [![Android][android-badge-shield]][android-url]
+* [![Windows][windows-badge-shield]][windows-url]
+* [![Linux][linux-badge-shield]][linux-url]
+* [![GitHub Releases][github-shield]][release-url]
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- GETTING STARTED -->
+## Getting Started
+
+Grab the latest build for your platform or run it from source.
+
+### Prerequisites
+
+* **Android:** Android 8.0 (API 26) or newer; the current build targets API 37 (Android 17). Overlay and notification permissions are required for the floating menu and code cards.
+* **Windows:** Windows 10/11 and the downloaded `PetitTracker.exe` (or Python 3 with Tkinter to run from source).
+* **Linux:** Python 3 with Tkinter (`python3-tk` on Debian/Ubuntu, `python3-tkinter` on Fedora), plus X11 or XWayland. Optional sound players: `aplay`, `paplay`, `mpg123`, or `ffplay`.
+* No gameta.gg account or API key is needed.
+
+### Installation
+
+1. Download the latest release for your platform from [Releases][release-url]:
+   * Windows: `PetitTracker.exe`
+   * Android: `PetitTracker.apk`
+   * Linux: `petittracker-linux.tar.gz` (extract, then run the script)
+2. Or clone the repository:
+   ```sh
+   git clone https://github.com/BelkaBoi/petittracker.git
+   cd petittracker
+   ```
+3. **Windows from source:**
+   ```powershell
+   python petittracker.py
+   ```
+4. **Linux from source:**
+   ```bash
+   cd petittracker-linux
+   python3 petittracker.py
+   ```
+5. **Android:** copy the APK to your phone or install with `adb`, then follow the on-screen intro:
+   ```powershell
+   adb install -r PetitTracker.apk
+   ```
+   Grant **Display over other apps**, notifications, and (optionally) background activity / app installs. If a permission is greyed out or says "Restricted setting", open **App info → ⋮ → Allow restricted settings** (or watch the tutorial in the section below), then try again. Tap **Start tracker** to show the floating menu.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- DEMO -->
+## Demo
+
+[![Watch the PetitTracker product video][video-preview]][video-url]
+
+Watch the product video on YouTube: [https://www.youtube.com/watch?v=qpUVroPedQk](https://www.youtube.com/watch?v=qpUVroPedQk)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- USAGE EXAMPLES -->
+## Usage
+
+**Android**
+* The main menu is a floating overlay that starts in the top-left corner. Drag its grip (`⠿`) or title to move it, drag the `◢` corner to resize it, or tap outside to collapse it to the `☰` handle. Tap `‹` to hide it and `☰` to reopen it.
+* Select one or more tracked items in the menu. New racks show up as compact popups that are draggable by their header and resizable with their `◢` corner; text scales with the popup width.
+* **Copy** copies the bare Star Code (no toast) and shows a Keep / Sold out card.
+* **Close & Keep** closes a code card and keeps the normal 10-minute cooldown. **Keep** removes a ban and resets the cooldown. **Sold out** bans a code until the next local midnight reset.
+* **Codes list** opens the daily Kept/Banned history (filters, amount, price/item, total, timestamps, Restore / Ban for today). While Codes is open, the menu overlay is hidden completely.
+* **Close app** at the bottom of the menu stops the tracker service and removes all overlays. The notification's **Stop** action does the same.
+* Permission buttons disappear from the menu once the related permission is already granted.
+
+**Windows / Linux**
+* Run the app, select modes, and use the same Copy / Keep / Sold out flow.
+* Alerts appear from the right edge of the screen; the **Codes list** window shows Kept and Banned tabs with filters.
+* Accent color is configurable in both desktop apps.
+* CLI flags (desktop): `--once` prints current tracked racks as JSON; `--test-sound` plays the alert sound.
+
+State files live next to the executable/script: `seen-planets.json`, `settings.json`, `petittracker.log`; optional `update_config.json`. On Linux the single-instance lock is `$TMPDIR/petittracker.lock`. On Android state is stored in `SharedPreferences` (`tracker_state`, `settings`).
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- HOW IT WORKS -->
+## How It Works
+
+PetitTracker fetches data only from the public gameta.gg Petit Planet offers API and GitHub Releases for update checks.
 
 Base URL: `https://gameta.gg/petit-planet`
 
-For each selected item, the tracker makes two requests:
+For each selected item it makes two GET requests:
 
-1. **Offers list**
-
-   ```text
-   GET /api/trading/offers?server=eu
-   ```
-
-   The response contains `checked` (when gameta.gg last rescanned offers) and an `items` array. Each entry has the item `id`, a `price`, and `n` (the amount currently listed).
-
-2. **Item detail**
-
-   ```text
-   GET /api/trading/offers/item?server=eu&id=<itemId>
-   ```
-
-   This is requested only when the item appears in the offers list. The response contains a `racks` array. Each rack is one player's offer:
-
+1. **Offers list:** `GET /api/trading/offers?server=eu`
+   Returns `checked` (last site rescan) and `items` with `id`, `price`, `n`.
+2. **Item detail** (only if the item is listed): `GET /api/trading/offers/item?server=eu&id=<itemId>`
+   Returns `racks` entries:
    ```json
    {
      "code": "EUR-PWVM8PWE",
@@ -42,15 +190,11 @@ For each selected item, the tracker makes two requests:
    }
    ```
 
-   - `code` is the Star Code. The tracker removes the 2–4 letter server prefix (for example `EUR-`) and stores/copies the bare code, such as `PWVM8PWE`.
-   - `planet` is the planet/seller name.
-   - `price` is the **price per item**.
-   - `n` is the **amount of items on the rack**.
-   - The card shows amount, `price/item`, and the total (`n × price`).
-
-Requests use an 8-second timeout, `no-cache` headers, and a cache-busting `_=<milliseconds>` parameter. The apps send a browser-style `User-Agent` to gameta.gg.
-
-### Tracked items
+* `code` is the Star Code; the leading 2–4 letter server prefix (`EUR-`) is removed before storing/copying.
+* `planet` is the seller/planet name; `price` is per item; `n` is the amount on the rack; cards show amount, `price/item`, and total (`n × price`).
+* Requests use an 8-second timeout, `no-cache` headers, and a cache-busting `_=<milliseconds>` parameter.
+* Each rack is keyed as `itemId:code`. A shown/copied/kept code has a 10-minute cooldown; banned codes are hidden until the next local midnight, which also clears the daily history.
+* Polling runs every 5 seconds (at least 1 second between polls). The apps start with no modes selected.
 
 | Item ID | Item |
 |---|---|
@@ -59,145 +203,169 @@ Requests use an 8-second timeout, `no-cache` headers, and a cache-busting `_=<mi
 | `30031` | Tree Sap |
 | `30115` | Frostpine Wood |
 
-Only selected items are polled. The apps start with no modes selected. Polling runs every **5 seconds**; if a poll takes longer, the next one waits at least one second.
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-## How a code becomes an alert
+<!-- PERMISSIONS -->
+## Permissions and Restricted Settings
 
-Every rack is identified by `itemId:code` (for example `30136:PWVM8PWE`). The local state has three parts:
+The Android intro screen explains each permission before you grant it:
 
-- `shown` — timestamp of the last alert for that code. A code is in the normal **10-minute cooldown** while `now - shown < 10 minutes`.
-- `banned` — codes marked **Sold out** today. Banned codes are hidden until the next local midnight.
-- `history` — every rack seen today for the selected items, with item, planet, code, amount, price, first/last seen, and status time.
+| Permission | Why it is needed |
+|---|---|
+| Display over other apps | Shows the floating menu and Star Code popups over the game; also required for the menu overlay. |
+| Notifications | Shows the ongoing tracker notification and code alerts if overlays are unavailable. |
+| Background activity (recommended) | Stops Android from pausing the 5-second poll when you switch to the game. |
+| Install unknown apps (optional) | Lets the app install APK updates downloaded from GitHub Releases. |
 
-For every poll:
+**Permission won't turn on / "Restricted setting":**
 
-1. Fetch the offers list and, for each listed selected item, its rack detail.
-2. Update the daily history for every rack returned.
-3. Skip banned codes and codes still inside the 10-minute cooldown.
-4. Record `shown[key] = now` and send new codes to the alert queue.
-5. Prune `shown` entries older than 10 minutes.
+Android can block sensitive permissions for apps installed outside a store. If a switch is greyed out:
 
-At local midnight, `shown`, `banned`, and `history` are cleared. The daily code list is the history for the current day.
+1. Open **Settings → Apps → PetitTracker** (or the **Open App info** button).
+2. Tap **⋮** in the top-right corner.
+3. Tap **Allow restricted settings** and confirm with your screen lock if asked.
+4. Return to PetitTracker and enable the permission again.
 
-## Alerts and actions
+On OnePlus / OxygenOS the path may be **Settings → Apps → App management → PetitTracker → ⋮ → Allow restricted settings**.
 
-- **Copy** copies the bare Star Code and shows **Keep** / **Sold out**.
-- **Close & Keep** closes the card and keeps the code in the normal 10-minute cooldown.
-- **Keep** removes a ban and resets the cooldown to now.
-- **Sold out** bans the code until the next midnight reset.
-- Alerts are queued and shown one card at a time. Cards appear along the right edge of the screen (vertically centered), and the queue advances as each card is dismissed. Status cards with **Keep** / **Sold out** sit at the bottom right. The layout is the same on Windows and Android.
-- The bundled sound plays once per new batch.
-- **Codes list** opens the daily history split into **Kept** (every code seen today that is not banned) and **Banned** tabs, newest first by when the code last changed status, with per-item filters, amount/price/total, and Added/Last seen/Status timestamps. **Restore** moves a banned code back to kept and starts its 10-minute cooldown; **Ban for today** blocks a non-banned code until midnight.
-- Accent color is configurable: Windows uses a color picker; Android has presets plus custom hex.
+**Video tutorial:** the app's intro has a **Watch tutorial** button that plays the short tutorial inside the app. You can also open it on YouTube: [Restricted settings tutorial (YouTube Shorts)](https://youtube.com/shorts/CNfa3GF1Oxo).
 
-## Download
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-- Windows: [PetitTracker.exe](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.exe)
-- Android: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
-- Linux: [petittracker-linux.tar.gz](https://github.com/BelkaBoi/petittracker/releases/latest/download/petittracker-linux.tar.gz) — extract and run `python3 petittracker.py`; source in [`petittracker-linux/`](petittracker-linux/README.md).
+<!-- OTA -->
+## OTA Updates
 
-Current release: **v2.0.6**. The Windows EXE is an unsigned PyInstaller build; the Android APK is debug-signed for sideloading. Both are personal-use builds. The Linux port is a Python/Tkinter script.
+All apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and compare the latest tag with their local version.
 
-`dist/` is build output and is ignored by git. A clean clone has no binaries in `dist/` until you build them or download a release.
+* **Android:** checks on every app launch and again every 30 minutes while the overlay service is running. An **Update available** dialog appears over the menu with the release notes and a **Download** button; download uses `DownloadManager`, then the system installer opens. Update installs require the same signing key (`versionCode` increases each release). The user must allow installs from PetitTracker.
+* **Windows:** checks the latest release for `PetitTracker.exe`, verifies size and the `MZ` header, then a PowerShell updater waits for the old process and replaces/restarts the EXE. Put the EXE in a writable folder. `update_config.json` and `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` can override the repo/asset.
+* **Linux:** checks for `petittracker-linux.tar.gz`, verifies size and gzip header, saves it to `~/Downloads/petittracker-linux.tar.gz`, and shows the path. Extract over this folder to update; there is no self-replacing binary.
 
-## Windows
+Publish a release with a higher tag (for example `v2.0.7`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
 
-Run the downloaded `PetitTracker.exe`, or from source:
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-```powershell
-python petittracker.py
-```
+<!-- BUILD -->
+## Build
 
-On first run no modes are selected. Local files next to the exe/script:
-
-- `seen-planets.json` — today's `shown`, `banned`, and `history` state.
-- `settings.json` — accent color.
-- `petittracker.log` — startup, polling, alerts, and update logs.
-- Update failures are also logged to `%TEMP%\petittracker-update.log`.
-
-The Windows UI is Tkinter. It starts the tracked items as soon as you select one; deselecting every item returns it to idle. It does not require a gameta.gg account.
-
-Build the EXE:
-
+**Windows EXE:**
 ```powershell
 .\build-exe.ps1
 ```
+Requires Python 3 and PyInstaller. Output: `dist\PetitTracker.exe` (ignored by git); bundled sound is included.
 
-Requires Python 3 and PyInstaller. Output: `dist\PetitTracker.exe` (ignored by git). The bundled sound is included; the source run can also fall back to `%USERPROFILE%\Downloads\sound.mp3`.
-
-## Android
-
-Install the downloaded APK, or:
-
-```powershell
-adb install -r PetitTracker-Android\dist\PetitTracker.apk
-```
-
-First run:
-
-1. Allow **Display over other apps** for code cards over the game.
-2. Allow **Notifications**.
-3. Optionally allow **Ignore battery optimizations** so Android does not throttle the 5-second polling.
-4. Select modes. The app starts with none selected.
-
-The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The **main menu is a floating, movable overlay** that starts in the top-left corner over other apps, not inside the app window. Drag the grip or title to move it, drag the `◢` corner to resize it, or tap outside to collapse it; tap `‹` to hide it to the small `☰` handle and tap `☰` to reopen it. Alert and status cards are draggable and resizable the same way. Opening **Codes list** hides the menu overlay completely until the Codes page is closed. The launcher label is **PetitTracker** and the icon is built from `petittrackericon.svg`. The launcher activity is a short intro explaining each permission (with Android restricted-settings steps) and a **Start tracker** button. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
-
-State is stored in Android `SharedPreferences` (`tracker_state` and `settings`); there is no cloud sync.
-
-## Linux
-
-The Linux port lives in [`petittracker-linux/`](petittracker-linux/README.md). It is a Python/Tkinter desktop app with the same gameta.gg offers feed, 5-second polling, alert cards, daily Kept/Banned history, accent color, sound, and OTA checks.
-
-Requirements: Python 3 with Tkinter (`python3-tk` on Debian/Ubuntu; `python3-tkinter` on Fedora) and a Tk-capable display (X11 or XWayland). Sound uses the bundled `sound.mp3` through `ffmpeg` + `aplay`, or falls back to `paplay` / `mpg123` / `ffplay`.
-
-```bash
-cd petittracker-linux
-python3 petittracker.py
-```
-
-State (`seen-planets.json`, `settings.json`, `petittracker.log`) and optional `update_config.json` live next to the script. The single-instance lock is `$TMPDIR/petittracker.lock`; update checks look for `petittracker-linux.tar.gz` and save it to `~/Downloads` for manual extraction. See [`petittracker-linux/README.md`](petittracker-linux/README.md) for details.
-
-## OTA updates
-
-All three apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and compare the latest tag with their local version.
-
-- **Windows**: `BelkaBoi/petittracker` is embedded as the default. An optional `update_config.json` next to the EXE can override `github_repo` or `asset_name`; `PETIT_UPDATE_REPO` and `PETIT_UPDATE_ASSET` override the config. Downloads are checked for the expected size and an `MZ` header. A PowerShell updater clears inherited PyInstaller variables, waits for the old process and mutex, retries replacing the EXE, and restarts the new version. Put the EXE in a writable folder.
-- **Android**: the repository is compiled into `PetitTracker-Android\app\src\main\res\values\strings.xml`. The app downloads the APK through `DownloadManager`, handles the download-complete receiver, and opens the system installer. The user must allow installs from PetitTracker.
-- **Linux**: the repository defaults to `BelkaBoi/petittracker` and the asset `petittracker-linux.tar.gz`; `update_config.json` / `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` override them. A newer archive is downloaded to `~/Downloads` after size and gzip-header checks, and the app shows the path for manual extraction.
-
-Publish a release with a higher tag, for example `v2.0.7`, and attach `PetitTracker.exe`, `PetitTracker.apk`, and (for Linux) `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. Android updates must use the same signing key. The private keystore is `PetitTracker-Android\keystore\petittracker.jks`; it is intentionally ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing. `.\build-apk.ps1 -CreateDebugKey` creates a new install-only key (it cannot update over an APK signed with the old key).
-
-## Build Android
-
+**Android APK:**
 ```powershell
 cd PetitTracker-Android
 .\build-apk.ps1
 ```
+Uses SDK 37 if installed and falls back to SDK 34; writes `dist\PetitTracker.apk` (ignored by git). Android Studio / Gradle sync also works (AGP 8.13.0, compileSdk 37, targetSdk 37, no AndroidX dependencies; `local.properties` is machine-specific and ignored). The package ID remains `com.belka.petitplanettracker` for update continuity.
 
-The script uses SDK 37 if installed and falls back to SDK 34; it writes `dist\PetitTracker.apk` (ignored by git). The private keystore is required for update-compatible builds. Android Studio/Gradle sync also works; the project uses AGP 8.13.0, compileSdk 37, targetSdk 37, and no AndroidX dependencies. `local.properties` is machine-specific and ignored.
+**Linux:** no build step; run `python3 petittracker-linux/petittracker.py` or extract the release archive.
 
-The internal Android package ID remains `com.belka.petitplanettracker` so releases signed with the same key install over previous versions.
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-## Repository layout
+<!-- PROJECT STRUCTURE -->
+## Project Structure
 
 ```text
-petittracker.py                  Windows Tkinter app + OTA + tracker logic
-petittracker-linux/              Linux Tkinter port (Python script + sound + README)
-petittrackericon.svg             Android launcher icon source
-build-exe.ps1                    PyInstaller build
-sound.mp3                        bundled alert tone
+petittracker.py                  Windows Tkinter app + tracker logic + updater
+petittrackericon.svg             App icon (also used for Android launcher icons)
+sound.mp3                        Bundled alert sound
+build-exe.ps1                    PyInstaller build for Windows
+petittracker-linux/              Linux Tkinter port, README, requirements, sound
 PetitTracker-Android/            Android app (Java, API 37)
-  app/src/main/java/...          service, menu overlay, alert overlay, store, update manager
-  app/src/main/res/               strings, launcher icons, sound
+  app/src/main/java/...          TrackerService, MenuOverlay, OverlayGestures,
+                                 OverlayManager, MainActivity, TutorialActivity,
+                                 CodesActivity, AccentActivity, TrackerStore,
+                                 UpdateManager
+  app/src/main/res/               strings, styles, launcher icons, notification icon, sound
   build-apk.ps1                  SDK-tool APK build
   keystore/                      private signing key (ignored by git)
 ```
 
-## Limitations
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-- Relies on gameta.gg's public endpoints and response fields (`racks`, `code`, `planet`, `price`, `n`); a site change can break polling until the parsers are updated.
-- No gameta.gg login, trading, or automated in-game actions are implemented.
-- Android may throttle background networking; keep the foreground notification and battery exemption.
-- The Android APK was verified end-to-end on an Android 15 VM; the desktop build and OTA flow were verified on Windows. A physical Android 17 device was not tested here.
-- Linux topmost/positioning depends on X11/XWayland and the compositor; Linux OTA is manual extract-and-restart and relies on a player such as `aplay` or `paplay` for sound.
-- Public GitHub releases only; private repository authentication is not implemented.
+<!-- ROADMAP -->
+## Roadmap
+
+- [x] Windows desktop tracker with OTA updates
+- [x] Android overlay app with movable/resizable menu and code popups
+- [x] Separate daily Kept/Banned list with filters and restore
+- [x] Linux Tkinter port
+- [x] Android intro/permission explanations and in-app restricted-settings tutorial
+- [x] Periodic and launch-time OTA checks
+- [ ] More physical-device testing on Android 17
+
+See the [open issues][issues-url] for a full list of proposed features and known issues.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- CONTRIBUTING -->
+## Contributing
+
+Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
+
+If you have a suggestion that would make this better, please fork the repo and create a pull request. You can also simply open an issue with the tag "enhancement".
+
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the Branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- LICENSE -->
+## License
+
+No license file is currently included in this repository. Unless the author adds one, all rights are reserved.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- CONTACT -->
+## Contact
+
+BelkaBoi — [GitHub](https://github.com/BelkaBoi)
+
+Project Link: [https://github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- ACKNOWLEDGMENTS -->
+## Acknowledgments
+
+* [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
+* [gameta.gg](https://gameta.gg/petit-planet) for the public Petit Planet offers feed
+* [Img Shields](https://shields.io)
+* [PyInstaller](https://pyinstaller.org)
+* [Android Developer Documentation](https://developer.android.com)
+* [YouTube](https://www.youtube.com) for video hosting
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+[release-shield]: https://img.shields.io/github/v/release/BelkaBoi/petittracker?style=for-the-badge
+[release-url]: https://github.com/BelkaBoi/petittracker/releases/latest
+[stars-shield]: https://img.shields.io/github/stars/BelkaBoi/petittracker.svg?style=for-the-badge
+[stars-url]: https://github.com/BelkaBoi/petittracker/stargazers
+[issues-shield]: https://img.shields.io/github/issues/BelkaBoi/petittracker.svg?style=for-the-badge
+[issues-url]: https://github.com/BelkaBoi/petittracker/issues
+[windows-shield]: https://img.shields.io/badge/Windows-EXE-0078D6?style=for-the-badge&logo=windows&logoColor=white
+[android-shield]: https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white
+[linux-shield]: https://img.shields.io/badge/Linux-Python-FCC624?style=for-the-badge&logo=linux&logoColor=black
+[python-shield]: https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white
+[python-url]: https://www.python.org/
+[tkinter-shield]: https://img.shields.io/badge/Tkinter-GUI-3776AB?style=for-the-badge&logo=python&logoColor=white
+[tkinter-url]: https://docs.python.org/3/library/tkinter.html
+[java-shield]: https://img.shields.io/badge/Java-11-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white
+[java-url]: https://www.java.com/
+[android-badge-shield]: https://img.shields.io/badge/Android-SDK-3DDC84?style=for-the-badge&logo=android&logoColor=white
+[android-url]: https://developer.android.com/
+[windows-badge-shield]: https://img.shields.io/badge/Windows-10%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white
+[windows-url]: https://www.microsoft.com/windows/
+[linux-badge-shield]: https://img.shields.io/badge/Linux-X11%20%2F%20XWayland-FCC624?style=for-the-badge&logo=linux&logoColor=black
+[linux-url]: https://www.kernel.org/
+[github-shield]: https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white
+[video-url]: https://www.youtube.com/watch?v=qpUVroPedQk
+[video-preview]: https://img.youtube.com/vi/qpUVroPedQk/hqdefault.jpg
