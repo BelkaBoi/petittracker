@@ -2,7 +2,7 @@
 
 [github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
 
-Android 17 port of PetitTracker. Polls the EU trading API every 5 seconds and shows Star Codes in overlays over other apps.
+Android 17 port of PetitTracker — a gameta.gg offers tracker. Polls the public EU trading API every 5 seconds and shows Star Codes in overlays over other apps. Read-only; it never connects to a game account.
 
 ## APK
 
@@ -40,10 +40,48 @@ or copy the APK to the phone and allow installs from unknown sources.
 - **Copy** copies the bare Star Code and shows **Keep** / **Sold out**.
 - **Sold out** bans the code until the next midnight reset.
 
+## Where the codes come from
+
+PetitTracker-Android is a read-only client for the public **gameta.gg Petit Planet trading offers API** — the same endpoints as the Windows app. It never connects to a game account or logs in.
+
+Base URL: `https://gameta.gg/petit-planet`
+
+1. **Offers list**
+
+   ```text
+   GET /api/trading/offers?server=eu
+   ```
+
+   Returns every offer on the server (`checked` + an `items` array with `id`, `price`, `n`). The app makes one request per selected item.
+
+2. **Item detail** — requested only when the item appears in the offers list:
+
+   ```text
+   GET /api/trading/offers/item?server=eu&id=<itemId>
+   ```
+
+   Returns a `racks` array. Each rack is one player's offer:
+
+   ```json
+   {
+     "code": "EUR-PWVM8PWE",
+     "planet": "tranqulity",
+     "price": 20,
+     "n": 5,
+     "at": "2026-12-14T16:40:02+00:00"
+   }
+   ```
+
+   - `code` is the Star Code. The app removes the 2–4 letter server prefix (for example `EUR-`) and copies/uses the bare code.
+   - `planet` is the seller/planet name.
+   - `price` is the price per item; `n` is the amount on the rack; the card shows amount, `price/item`, and total.
+
+Requests use an 8-second timeout, `no-cache` headers, and a cache-busting `_=<milliseconds>` parameter.
+
 ## Data and behavior
 
 - Items: Meteorite Ore, Dracaena Wood, Tree Sap, Frostpine Wood.
-- Every selected item is polled every 5 s in a foreground service.
+- Every selected item is polled every 5 s (min 1 s between polls) in a foreground service.
 - New code cards appear on the right, vertically centered, one card at a time.
 - `shown` (cooldown), `banned`, and `history` are stored for the current day. Midnight clears all of them.
 - The foreground notification has a **Stop** action.
