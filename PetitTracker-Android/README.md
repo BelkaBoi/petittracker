@@ -26,7 +26,7 @@ or copy the APK to the phone and allow installs from unknown sources.
 
 ## UI
 
-- The tracker menu starts visible at the top left; the author link opens [belka.eu.org](https://belka.eu.org).
+- The tracker menu starts visible at the top left.
 - Tap `‹` to slide it left out of the screen.
 - Tap the small `☰` button at the top left to slide it back in.
 - **Accent color** opens presets plus a custom hex field.
