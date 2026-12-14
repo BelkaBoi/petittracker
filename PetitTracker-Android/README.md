@@ -2,7 +2,7 @@
 
 [github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
 
-Android 17 port of PetitTracker — a gameta.gg offers tracker. Polls the public EU trading API every 5 seconds and shows Star Codes in overlays over other apps. Read-only; it never connects to a game account.
+Android 17 port of PetitTracker — a gameta.gg offers tracker. Polls the public EU, Asia or US trading API every 5 seconds and shows Star Codes in overlays over other apps. Read-only; it never connects to a game account.
 
 ## APK
 
@@ -29,6 +29,7 @@ or copy the APK to the phone and allow installs from unknown sources.
 ## UI
 
 - The main menu is a constant floating overlay that starts in the top-left corner over other apps; it is not part of the app window.
+- Pick the **server** (EU / Asia / US) in the menu before selecting modes; the current server is shown in the header (`server EU`). Switching the server resets the current day's Kept/Banned history.
 - Drag the grip (`⠿`) or the title to move the menu, drag the `◢` corner to resize it, or tap outside the menu to collapse it to the `☰` handle.
 - Tap `‹` to hide the menu to the small `☰` handle; tap `☰` to reopen it. The handle can also be dragged.
 - Alert cards and Keep/Sold out status cards are smaller by default; each is draggable by its grip/header and resizable with its own `◢` corner.
@@ -51,7 +52,7 @@ Base URL: `https://gameta.gg/petit-planet`
 1. **Offers list**
 
    ```text
-   GET /api/trading/offers?server=eu
+   GET /api/trading/offers?server=eu   (or server=asia, server=us)
    ```
 
    Returns every offer on the server (`checked` + an `items` array with `id`, `price`, `n`). The app makes one request per selected item.
@@ -59,7 +60,7 @@ Base URL: `https://gameta.gg/petit-planet`
 2. **Item detail** — requested only when the item appears in the offers list:
 
    ```text
-   GET /api/trading/offers/item?server=eu&id=<itemId>
+   GET /api/trading/offers/item?server=eu&id=<itemId>   (same server value)
    ```
 
    Returns a `racks` array. Each rack is one player's offer:

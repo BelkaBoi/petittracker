@@ -28,6 +28,11 @@ APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
 APP_VERSION = "2.0.6"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
+SERVERS = [
+    {"id": "eu", "label": "EU"},
+    {"id": "asia", "label": "Asia"},
+    {"id": "us", "label": "US"},
+]
 ITEMS = [
     {"id": 30136, "name": "Meteorite Ore", "short": "Ore"},
     {"id": 30113, "name": "Dracaena Wood", "short": "Wood"},
@@ -105,18 +110,31 @@ def text_on(color):
 
 def load_settings():
     try:
-        with open(SETTINGS_PATH, encoding="utf-8") as f:
+        with open(SETTINGS_PATH, encoding="utf-8-sig") as f:
             data = json.load(f)
-        return {"accent": normalize_hex(data.get("accent"))}
+        server_id = str(data.get("server") or "eu").lower().strip()
+        if not any(entry["id"] == server_id for entry in SERVERS):
+            server_id = "eu"
+        return {
+            "accent": normalize_hex(data.get("accent")),
+            "server": server_id,
+        }
     except Exception:
-        return {"accent": DEFAULT_ACCENT}
+        return {"accent": DEFAULT_ACCENT, "server": "eu"}
 
 
 def save_settings(settings):
     try:
         temp_path = SETTINGS_PATH + ".tmp"
         with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump({"accent": normalize_hex(settings.get("accent"))}, f, indent=2)
+            json.dump(
+                {
+                    "accent": normalize_hex(settings.get("accent")),
+                    "server": settings.get("server") or "eu",
+                },
+                f,
+                indent=2,
+            )
         os.replace(temp_path, SETTINGS_PATH)
     except OSError:
         pass
@@ -618,6 +636,15 @@ class Tracker(threading.Thread):
 
     def stop(self):
         self.stopped.set()
+
+    def reset_for_server(self):
+        with self.state_lock:
+            self.shown.clear()
+            self.banned.clear()
+            self.history.clear()
+            self.revision += 1
+            save_state(self.shown, self.banned, self.history)
+        log(f"server switched to {SERVER}: state reset")
 
 
 class Popup:
@@ -1133,7 +1160,10 @@ class CodesWindow:
 class App:
     def __init__(self):
         global ACCENT
-        ACCENT = load_settings()["accent"]
+        global SERVER
+        settings = load_settings()
+        ACCENT = settings["accent"]
+        SERVER = settings["server"]
         self.root = tk.Tk()
         self.root.title(f"{APP_NAME} by {APP_AUTHOR} {APP_VERSION}")
         self.root.configure(bg=BG)
@@ -1173,13 +1203,14 @@ class App:
         )
         self.author_label.pack(anchor="w")
         self.author_label.bind("<Button-1>", lambda event: webbrowser.open(APP_AUTHOR_URL))
-        tk.Label(
+        self.server_header_label = tk.Label(
             header,
             text=f"server {SERVER.upper()} · v{APP_VERSION}",
             bg=BG,
             fg=MUTED,
             font=("Segoe UI", 9),
-        ).pack(side="right")
+        )
+        self.server_header_label.pack(side="right")
 
         modes = tk.Frame(self.root, bg=BG)
         modes.pack(fill="x", padx=16, pady=(8, 0))
@@ -1204,6 +1235,35 @@ class App:
             button.pack(side="left", padx=(0, 6))
             self.mode_buttons[item["id"]] = button
         self.update_mode_buttons()
+
+        server_row = tk.Frame(self.root, bg=BG)
+        server_row.pack(fill="x", padx=16, pady=(8, 0))
+        tk.Label(
+            server_row,
+            text="Server",
+            bg=BG,
+            fg=MUTED,
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side="left", padx=(0, 8))
+        self.server_buttons = {}
+        for entry in SERVERS:
+            button = tk.Button(
+                server_row,
+                text=entry["label"],
+                bg=PANEL,
+                fg=FG,
+                activebackground="#3a3d43",
+                activeforeground=FG,
+                relief="flat",
+                font=("Segoe UI", 9, "bold"),
+                padx=12,
+                pady=3,
+                cursor="hand2",
+                command=lambda server_id=entry["id"]: self.choose_server(server_id),
+            )
+            button.pack(side="left", padx=(0, 6))
+            self.server_buttons[entry["id"]] = button
+        self.update_server_buttons()
 
         toolbar = tk.Frame(self.root, bg=BG)
         toolbar.pack(fill="x", padx=16, pady=(10, 0))
@@ -1293,6 +1353,36 @@ class App:
         self.tracker.start()
         self.root.after(100, self.process_events)
         self.root.after(1500, self.start_update_check)
+
+    def choose_server(self, server_id):
+        global SERVER
+        if server_id == SERVER:
+            return
+        SERVER = server_id
+        save_settings({"accent": ACCENT, "server": SERVER})
+        self.update_server_buttons()
+        self.server_header_label.config(text=f"server {SERVER.upper()} · v{APP_VERSION}")
+        self.tracker.reset_for_server()
+        self.status.config(text=f"Switched to {SERVER.upper()}", fg=MUTED)
+        self.details.config(text="")
+        log(f"server: {SERVER}")
+
+    def update_server_buttons(self):
+        for server_id, button in self.server_buttons.items():
+            if server_id == SERVER:
+                button.config(
+                    bg=ACCENT,
+                    fg=text_on(ACCENT),
+                    activebackground=accent_active(ACCENT),
+                    activeforeground=text_on(ACCENT),
+                )
+            else:
+                button.config(
+                    bg=PANEL,
+                    fg=FG,
+                    activebackground="#3a3d43",
+                    activeforeground=FG,
+                )
 
     def choose_accent(self):
         global ACCENT
@@ -1830,6 +1920,8 @@ def cleanup_old_update_dirs(max_age_seconds=86400):
 
 
 def run_once():
+    global SERVER
+    SERVER = load_settings()["server"]
     shown, banned, history = load_state()
     results = []
     for item in ITEMS:

@@ -125,6 +125,14 @@ final class TrackerStore {
         return false;
     }
 
+    synchronized void resetForServer() {
+        shown.clear();
+        banned.clear();
+        history.clear();
+        revision++;
+        save();
+    }
+
     synchronized List<Rack> collect(int itemId, String itemName, JSONArray racks, long now) {
         List<Rack> fresh = new ArrayList<>();
         if (racks == null) {

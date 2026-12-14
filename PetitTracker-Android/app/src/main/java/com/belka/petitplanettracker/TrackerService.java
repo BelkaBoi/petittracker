@@ -41,7 +41,6 @@ public final class TrackerService extends Service {
     public static volatile boolean isRunning = false;
 
     private static final String BASE = "https://gameta.gg/petit-planet";
-    private static final String SERVER = "eu";
     private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 17) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
     private static final String CHANNEL_SERVICE = "tracker_service";
     private static final String CHANNEL_ALERTS = "code_alerts";
@@ -172,7 +171,8 @@ public final class TrackerService extends Service {
     }
 
     private OffersData fetchOffers(int itemId) throws Exception {
-        JSONObject offers = fetchJson("/api/trading/offers?server=" + SERVER);
+        String server = AppSettings.server(this);
+        JSONObject offers = fetchJson("/api/trading/offers?server=" + server);
         JSONArray items = offers.optJSONArray("items");
         int total = items == null ? 0 : items.length();
         String checked = offers.optString("checked", "");
@@ -190,7 +190,7 @@ public final class TrackerService extends Service {
             return new OffersData(false, null, total, -1, checked);
         }
         int price = entry.optInt("price", -1);
-        JSONObject detail = fetchJson("/api/trading/offers/item?server=" + SERVER + "&id=" + itemId);
+        JSONObject detail = fetchJson("/api/trading/offers/item?server=" + AppSettings.server(this) + "&id=" + itemId);
         return new OffersData(true, detail.optJSONArray("racks"), total, price, checked);
     }
 

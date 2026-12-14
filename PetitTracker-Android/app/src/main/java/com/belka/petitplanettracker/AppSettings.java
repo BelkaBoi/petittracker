@@ -22,6 +22,34 @@ final class AppSettings {
             .apply();
     }
 
+    static final String[] SERVER_IDS = {"eu", "asia", "us"};
+    static final String[] SERVER_LABELS = {"EU", "Asia", "US"};
+
+    static String server(Context context) {
+        String value = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .getString("server", "eu");
+        for (String id : SERVER_IDS) {
+            if (id.equals(value)) {
+                return id;
+            }
+        }
+        return "eu";
+    }
+
+    static void setServer(Context context, String id) {
+        String selected = "eu";
+        for (String candidate : SERVER_IDS) {
+            if (candidate.equals(id)) {
+                selected = candidate;
+                break;
+            }
+        }
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .edit()
+            .putString("server", selected)
+            .apply();
+    }
+
     static int lighten(int color, float amount) {
         int r = Math.min(255, Math.round(Color.red(color) + (255 - Color.red(color)) * amount));
         int g = Math.min(255, Math.round(Color.green(color) + (255 - Color.green(color)) * amount));

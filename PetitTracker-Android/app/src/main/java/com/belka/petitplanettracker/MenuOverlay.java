@@ -57,6 +57,8 @@ final class MenuOverlay {
     private TextView statusView;
     private TextView detailsView;
     private TextView permissionsTitle;
+    private TextView serverLabel;
+    private final Map<String, Button> serverButtons = new HashMap<>();
     private Button hideButton;
     private Button codesButton;
     private Button accentButton;
@@ -298,16 +300,41 @@ final class MenuOverlay {
         });
         content.addView(authorView);
 
-        TextView server = new TextView(context);
-        server.setText("server EU · v" + versionName());
-        server.setTextColor(MUTED);
-        server.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams serverParams = new LinearLayout.LayoutParams(
+        serverLabel = new TextView(context);
+        serverLabel.setText("server " + AppSettings.server(context).toUpperCase() + " · v" + versionName());
+        serverLabel.setTextColor(MUTED);
+        serverLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams serverLabelParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        serverParams.bottomMargin = dp(14);
-        content.addView(server, serverParams);
+        content.addView(serverLabel, serverLabelParams);
+
+        LinearLayout serverRow = new LinearLayout(context);
+        serverRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams serverRowParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        serverRowParams.topMargin = dp(6);
+        serverRowParams.bottomMargin = dp(14);
+        content.addView(serverRow, serverRowParams);
+        for (int index = 0; index < AppSettings.SERVER_IDS.length; index++) {
+            final String id = AppSettings.SERVER_IDS[index];
+            Button button = actionButton(AppSettings.SERVER_LABELS[index], PANEL, FG);
+            button.setOnClickListener(v -> chooseServer(id));
+            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            );
+            if (index > 0) {
+                buttonParams.leftMargin = dp(6);
+            }
+            serverRow.addView(button, buttonParams);
+            serverButtons.put(id, button);
+        }
+        refreshServerButtons();
 
         LinearLayout modes = new LinearLayout(context);
         modes.setOrientation(LinearLayout.VERTICAL);
@@ -463,6 +490,7 @@ final class MenuOverlay {
         refreshModes();
         refreshStatus();
         refreshPermissions();
+        refreshServerButtons();
         main.postDelayed(ticker, 1000);
     }
 
@@ -573,6 +601,33 @@ final class MenuOverlay {
         }
         refreshModes();
         refreshStatus();
+    }
+
+    private void chooseServer(String id) {
+        if (id.equals(AppSettings.server(context))) {
+            return;
+        }
+        AppSettings.setServer(context, id);
+        TrackerStore.getInstance(context).resetForServer();
+        serverLabel.setText("server " + id.toUpperCase() + " · v" + versionName());
+        refreshServerButtons();
+        refreshStatus();
+        TrackerStatus.status = "Switched to " + id.toUpperCase();
+        TrackerStatus.details = "";
+    }
+
+    private void refreshServerButtons() {
+        String current = AppSettings.server(context);
+        for (int index = 0; index < AppSettings.SERVER_IDS.length; index++) {
+            String id = AppSettings.SERVER_IDS[index];
+            Button button = serverButtons.get(id);
+            if (button == null) {
+                continue;
+            }
+            boolean selected = id.equals(current);
+            button.setTextColor(selected ? AppSettings.textOn(accent) : FG);
+            button.setBackground(rounded(selected ? accent : PANEL, dp(12)));
+        }
     }
 
     private void closeApp() {
