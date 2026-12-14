@@ -53,7 +53,9 @@ public final class TrackerService extends Service {
     private Thread worker;
     private TrackerStore store;
     private OverlayManager overlay;
+    private MenuOverlay menuOverlay;
     private NotificationManager notifications;
+    private volatile String lastServiceStatus;
     private MediaPlayer sound;
     private PowerManager.WakeLock wakeLock;
 
@@ -67,6 +69,7 @@ public final class TrackerService extends Service {
         startForegroundCompat(buildServiceNotification("Starting…"));
         store = TrackerStore.getInstance(this);
         overlay = new OverlayManager(this, store, this::notifyCode);
+        syncMenuOverlay();
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PetitTracker:poll");
         wakeLock.acquire();
@@ -80,23 +83,30 @@ public final class TrackerService extends Service {
         if (selectedIds.isEmpty()) {
             TrackerStatus.status = "No modes selected";
             TrackerStatus.details = "select one or more modes";
-            stopSelf();
-            return START_NOT_STICKY;
+            updateServiceNotification("No modes selected");
+        } else {
+            TrackerStatus.status = "Starting…";
+            updateServiceNotification("Starting…");
         }
-        TrackerStatus.status = "Starting…";
-        updateServiceNotification("Starting…");
+        syncMenuOverlay();
         return START_NOT_STICKY;
     }
 
     private void pollLoop() {
         while (running) {
             long started = System.currentTimeMillis();
+            syncMenuOverlay();
             List<String> ids = snapshotSelected();
             if (ids.isEmpty()) {
                 TrackerStatus.status = "No modes selected";
                 TrackerStatus.details = "select one or more modes";
-                stopSelf();
-                break;
+                updateServiceNotification("No modes selected");
+                try {
+                    Thread.sleep(1000L);
+                } catch (InterruptedException exception) {
+                    break;
+                }
+                continue;
             }
             if (store.midnightCheck()) {
                 Log.i("PetitTracker", "midnight reset");
@@ -378,7 +388,7 @@ public final class TrackerService extends Service {
         );
         return new Notification.Builder(this, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("PetitTracker by Belka")
+            .setContentTitle("PetitTracker")
             .setContentText(status)
             .setContentIntent(openIntent)
             .setOngoing(true)
@@ -391,6 +401,10 @@ public final class TrackerService extends Service {
     }
 
     private void updateServiceNotification(String status) {
+        if (status != null && status.equals(lastServiceStatus)) {
+            return;
+        }
+        lastServiceStatus = status;
         try {
             notifications.notify(SERVICE_ID, buildServiceNotification(status));
         } catch (Exception ignored) {
@@ -425,11 +439,29 @@ public final class TrackerService extends Service {
         }
     }
 
+    private void syncMenuOverlay() {
+        main.post(() -> {
+            boolean can = Settings.canDrawOverlays(this);
+            if (can && menuOverlay == null) {
+                menuOverlay = new MenuOverlay(this);
+                menuOverlay.attach();
+                UpdateManager.check(this);
+            } else if (!can && menuOverlay != null) {
+                menuOverlay.remove();
+                menuOverlay = null;
+            }
+        });
+    }
+
     @Override
     public void onDestroy() {
         running = false;
         if (worker != null) {
             worker.interrupt();
+        }
+        if (menuOverlay != null) {
+            menuOverlay.remove();
+            menuOverlay = null;
         }
         if (overlay != null) {
             overlay.removeAll();

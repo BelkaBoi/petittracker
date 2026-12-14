@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <clipPath id="icon-clip">
+      <rect width="512" height="512" rx="112" ry="112" />
+    </clipPath>
+
+    
+    <linearGradient id="sky-bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#1D274E" />
+      <stop offset="100%" stop-color="#31417A" />
+    </linearGradient>
+
+    
+    <linearGradient id="planet-hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#58B38B" />
+      <stop offset="100%" stop-color="#327369" />
+    </linearGradient>
+
+    
+    <linearGradient id="grad-p" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9BF2DF" />
+      <stop offset="100%" stop-color="#4EC5B5" />
+    </linearGradient>
+
+    
+    <linearGradient id="grad-t" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE68C" />
+      <stop offset="100%" stop-color="#F2AA44" />
+    </linearGradient>
+
+    
+    <filter id="soft-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#111833" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#icon-clip)">
+    
+    <rect width="512" height="512" fill="url(#sky-bg)" />
+
+    
+    <ellipse cx="256" cy="264" rx="206" ry="72" transform="rotate(-16 256 264)" fill="none" stroke="#B4CCFF" stroke-width="6" stroke-dasharray="16 14" stroke-linecap="round" opacity="0.35" />
+
+    
+    <path d="M -10 436 Q 256 384 522 436 L 522 522 L -10 522 Z" fill="url(#planet-hill)" />
+
+    
+    <path d="M 396 96 Q 396 116 416 116 Q 396 116 396 136 Q 396 116 376 116 Q 396 116 396 96 Z" fill="#FFE68C" />
+    <circle cx="114" cy="112" r="5" fill="#B4CCFF" opacity="0.7" />
+    <circle cx="424" cy="348" r="4" fill="#FFE68C" opacity="0.65" />
+    <circle cx="94" cy="340" r="3.5" fill="#9BF2DF" opacity="0.6" />
+
+    
+    <g fill="#9BE564">
+      <path d="M 184 150 C 176 128 156 120 144 126 C 146 144 166 154 184 150 Z" />
+      <path d="M 184 150 C 192 126 214 116 226 124 C 222 144 202 154 184 150 Z" />
+    </g>
+
+    
+    <g fill="none" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft-shadow)">
+      
+      <path d="M 136 344 V 176 H 184 C 216 176 232 196 232 221 C 232 246 216 266 184 266 H 136" stroke="url(#grad-p)" />
+      
+      <path d="M 292 176 H 376 M 334 176 V 344" stroke="url(#grad-t)" />
+    </g>
+  </g>
+</svg>

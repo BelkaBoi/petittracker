@@ -16,9 +16,12 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -59,16 +62,16 @@ final class UpdateManager {
         }
     }
 
-    static void check(Activity activity) {
+    static void check(Context context) {
         if (checked || checking) {
             return;
         }
-        String repo = activity.getString(R.string.update_repo).trim();
+        String repo = context.getString(R.string.update_repo).trim();
         if (repo.isEmpty()) {
             return;
         }
         checking = true;
-        String agent = "PetitTracker/" + versionName(activity);
+        String agent = "PetitTracker/" + versionName(context);
         new Thread(() -> {
             try {
                 JSONObject release = fetchJson(
@@ -76,7 +79,7 @@ final class UpdateManager {
                     agent
                 );
                 String tag = release.optString("tag_name", "").trim();
-                if (compareVersions(tag, versionName(activity)) <= 0) {
+                if (compareVersions(tag, versionName(context)) <= 0) {
                     checked = true;
                     return;
                 }
@@ -90,14 +93,16 @@ final class UpdateManager {
                     checked = true;
                     return;
                 }
-                if (pendingDownloadStatus(activity) >= 0) {
+                if (pendingDownloadStatus(context) >= 0) {
                     checked = true;
                     return;
                 }
                 String version = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
                 String notes = release.optString("body", "");
                 checked = true;
-                activity.runOnUiThread(() -> prompt(activity, version, notes, url));
+                new Handler(Looper.getMainLooper()).post(
+                    () -> prompt(context, version, notes, url)
+                );
             } catch (Exception exception) {
                 Log.w(LOG_TAG, "update check failed", exception);
             } finally {
@@ -278,10 +283,17 @@ final class UpdateManager {
         return fallback;
     }
 
-    private static void prompt(Activity activity, String version, String notes, String url) {
-        if (activity.isFinishing()
-            || activity.isDestroyed()
-            || foregroundActivity.get() != activity) {
+    private static void prompt(Context context, String version, String notes, String url) {
+        boolean overlayContext = !(context instanceof Activity);
+        if (context instanceof Activity) {
+            Activity activity = (Activity) context;
+            if (activity.isFinishing()
+                || activity.isDestroyed()
+                || foregroundActivity.get() != activity) {
+                checked = false;
+                return;
+            }
+        } else if (!Settings.canDrawOverlays(context)) {
             checked = false;
             return;
         }
@@ -289,22 +301,29 @@ final class UpdateManager {
         if (!notes.isEmpty()) {
             message += "\n\n" + notes.substring(0, Math.min(notes.length(), 600));
         }
-        new AlertDialog.Builder(activity)
+        AlertDialog.Builder builder = overlayContext
+            ? new AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            : new AlertDialog.Builder(context);
+        AlertDialog dialog = builder
             .setTitle("Update available")
             .setMessage(message)
-            .setPositiveButton("Download", (dialog, which) -> download(activity, url))
+            .setPositiveButton("Download", (d, which) -> download(context, url))
             .setNegativeButton("Later", null)
-            .show();
+            .create();
+        if (overlayContext) {
+            dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        }
+        dialog.show();
     }
 
-    private static void download(Activity activity, String url) {
-        DownloadManager manager = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+    private static void download(Context context, String url) {
+        DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         if (manager == null) {
-            Toast.makeText(activity, "Download manager unavailable", Toast.LENGTH_LONG).show();
+            Toast.makeText(context, "Download manager unavailable", Toast.LENGTH_LONG).show();
             return;
         }
         try {
-            File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
             if (dir != null) {
                 File previous = new File(dir, APK_FILE_NAME);
                 if (previous.exists() && !previous.delete()) {
@@ -319,24 +338,24 @@ final class UpdateManager {
                 DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
             );
             request.setDestinationInExternalFilesDir(
-                activity,
+                context,
                 Environment.DIRECTORY_DOWNLOADS,
                 APK_FILE_NAME
             );
             long id = manager.enqueue(request);
             if (id < 0) {
-                Toast.makeText(activity, "Could not start update download", Toast.LENGTH_LONG).show();
+                Toast.makeText(context, "Could not start update download", Toast.LENGTH_LONG).show();
                 return;
             }
-            activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putLong(KEY_DOWNLOAD_ID, id)
                 .remove(KEY_PERMISSION_OPENED)
                 .apply();
-            cancelNotifications(activity);
-            Toast.makeText(activity, "Downloading update…", Toast.LENGTH_SHORT).show();
+            cancelNotifications(context);
+            Toast.makeText(context, "Downloading update…", Toast.LENGTH_SHORT).show();
         } catch (Exception exception) {
-            Toast.makeText(activity, "Download failed: " + exception.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(context, "Download failed: " + exception.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 

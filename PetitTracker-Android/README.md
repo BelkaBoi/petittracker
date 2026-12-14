@@ -20,18 +20,19 @@ or copy the APK to the phone and allow installs from unknown sources.
 
 ## First run
 
-1. Open the app.
-2. Allow **Display over other apps** (overlay) for code cards over the game.
-3. Allow **Notifications**.
+1. Open the app. If overlay permission is missing, a short setup screen is shown.
+2. Allow **Display over other apps** — required for both the floating menu and code cards.
+3. Allow **Notifications** (also available from the overlay menu).
 4. Optionally allow **Ignore battery optimizations** so 5-second polling is not throttled.
-5. Select one or more modes. The app starts with no modes selected.
+5. The app window closes and the main menu appears as a floating overlay in the top-left corner. Select one or more modes there.
 
 ## UI
 
-- The tracker menu starts visible at the top left.
-- Tap `‹` to slide it left out of the screen.
-- Tap the small `☰` button at the top left to slide it back in.
-- **Accent color** opens presets plus a custom hex field.
+- The main menu is a constant floating overlay that starts in the top-left corner over other apps; it is not part of the app window.
+- Drag the grip (`⠿`) or the title to move the menu anywhere on screen.
+- Tap `‹` to hide the menu to the small `☰` handle; tap `☰` to reopen it. The handle can also be dragged.
+- The launcher label is **PetitTracker**; the launcher icon is generated from `petittrackericon.svg`.
+- **Accent color** opens a dialog with presets plus a custom hex field.
 - **Codes list** opens the daily Kept/Banned list.
 - **Codes list** has item filters, newest-first ordering, amount, price/item, total, and timestamps.
 - **Restore** puts a banned code back into rotation; **Ban for today** blocks it until midnight.
@@ -120,5 +121,5 @@ The internal Android package ID remains `com.belka.petitplanettracker` so this r
 ## Limitations
 
 - Android may throttle background networking; allow the battery optimization exemption and keep the foreground notification.
-- Runtime on a physical Android 17 device was not tested on this machine.
+- Runtime was verified on a MuMu Android 15 VM (overlay menu, hide/reopen, drag, launcher label/icon); a physical Android 17 device was not tested on this machine.
 - Public GitHub releases only; private repository authentication is not implemented.

@@ -2,7 +2,7 @@
 
 [github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
 
-**gameta.gg offers tracker for Petit Planet on Windows and Android.** It polls the public EU trading offers feed every five seconds, turns new racks into Star Code alerts over other apps, and keeps a daily list of kept and banned codes.
+**gameta.gg offers tracker for Petit Planet on Windows, Android and Linux.** It polls the public EU trading offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of kept and banned codes.
 
 ## What it is
 
@@ -94,8 +94,9 @@ At local midnight, `shown`, `banned`, and `history` are cleared. The daily code 
 
 - Windows: [PetitTracker.exe](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.exe)
 - Android: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
+- Linux: [source in `petittracker-linux/`](petittracker-linux/README.md) — run with `python3 petittracker.py` (no binary asset yet).
 
-Current release: **v2.0.3**. The Windows EXE is an unsigned PyInstaller build; the Android APK is debug-signed for sideloading. Both are personal-use builds.
+Current release: **v2.0.3**. The Windows EXE is an unsigned PyInstaller build; the Android APK is debug-signed for sideloading. Both are personal-use builds. The Linux port is a Python/Tkinter script.
 
 `dist/` is build output and is ignored by git. A clean clone has no binaries in `dist/` until you build them or download a release.
 
@@ -139,18 +140,32 @@ First run:
 3. Optionally allow **Ignore battery optimizations** so Android does not throttle the 5-second polling.
 4. Select modes. The app starts with none selected.
 
-The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The menu starts at the top left; `‹` slides it off-screen and the small `☰` button slides it back in. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
+The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The **main menu is a floating, movable overlay** that starts in the top-left corner over other apps, not inside the app window. Drag the grip or title to move it; tap `‹` to hide it to the small `☰` handle and tap `☰` to reopen it. The launcher label is **PetitTracker** and the icon is built from `petittrackericon.svg`. The Activity is only a permission/launch screen. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
 
 State is stored in Android `SharedPreferences` (`tracker_state` and `settings`); there is no cloud sync.
 
+## Linux
+
+The Linux port lives in [`petittracker-linux/`](petittracker-linux/README.md). It is a Python/Tkinter desktop app with the same gameta.gg offers feed, 5-second polling, alert cards, daily Kept/Banned history, accent color, sound, and OTA checks.
+
+Requirements: Python 3 with Tkinter (`python3-tk` on Debian/Ubuntu; `python3-tkinter` on Fedora) and a Tk-capable display (X11 or XWayland). Sound uses the bundled `sound.mp3` through `ffmpeg` + `aplay`, or falls back to `paplay` / `mpg123` / `ffplay`.
+
+```bash
+cd petittracker-linux
+python3 petittracker.py
+```
+
+State (`seen-planets.json`, `settings.json`, `petittracker.log`) and optional `update_config.json` live next to the script. The single-instance lock is `$TMPDIR/petittracker.lock`; update checks look for `petittracker-linux.tar.gz` and save it to `~/Downloads` for manual extraction. See [`petittracker-linux/README.md`](petittracker-linux/README.md) for details.
+
 ## OTA updates
 
-Both apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and compare the latest tag with their local version.
+All three apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and compare the latest tag with their local version.
 
 - **Windows**: `BelkaBoi/petittracker` is embedded as the default. An optional `update_config.json` next to the EXE can override `github_repo` or `asset_name`; `PETIT_UPDATE_REPO` and `PETIT_UPDATE_ASSET` override the config. Downloads are checked for the expected size and an `MZ` header. A PowerShell updater clears inherited PyInstaller variables, waits for the old process and mutex, retries replacing the EXE, and restarts the new version. Put the EXE in a writable folder.
 - **Android**: the repository is compiled into `PetitTracker-Android\app\src\main\res\values\strings.xml`. The app downloads the APK through `DownloadManager`, handles the download-complete receiver, and opens the system installer. The user must allow installs from PetitTracker.
+- **Linux**: the repository defaults to `BelkaBoi/petittracker` and the asset `petittracker-linux.tar.gz`; `update_config.json` / `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` override them. A newer archive is downloaded to `~/Downloads` after size and gzip-header checks, and the app shows the path for manual extraction.
 
-Publish a release with a higher tag, for example `v2.0.4`, and attach `PetitTracker.exe` and `PetitTracker.apk`. Android updates must use the same signing key. The private keystore is `PetitTracker-Android\keystore\petittracker.jks`; it is intentionally ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing. `.\build-apk.ps1 -CreateDebugKey` creates a new install-only key (it cannot update over an APK signed with the old key).
+Publish a release with a higher tag, for example `v2.0.4`, and attach `PetitTracker.exe`, `PetitTracker.apk`, and (for Linux) `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. Android updates must use the same signing key. The private keystore is `PetitTracker-Android\keystore\petittracker.jks`; it is intentionally ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing. `.\build-apk.ps1 -CreateDebugKey` creates a new install-only key (it cannot update over an APK signed with the old key).
 
 ## Build Android
 
@@ -167,11 +182,13 @@ The internal Android package ID remains `com.belka.petitplanettracker` so releas
 
 ```text
 petittracker.py                  Windows Tkinter app + OTA + tracker logic
+petittracker-linux/              Linux Tkinter port (Python script + sound + README)
+petittrackericon.svg             Android launcher icon source
 build-exe.ps1                    PyInstaller build
 sound.mp3                        bundled alert tone
 PetitTracker-Android/            Android app (Java, API 37)
-  app/src/main/java/...          service, overlay, store, update manager
-  app/src/main/res/               strings, icons, sound
+  app/src/main/java/...          service, menu overlay, alert overlay, store, update manager
+  app/src/main/res/               strings, launcher icons, sound
   build-apk.ps1                  SDK-tool APK build
   keystore/                      private signing key (ignored by git)
 ```
@@ -182,4 +199,5 @@ PetitTracker-Android/            Android app (Java, API 37)
 - No gameta.gg login, trading, or automated in-game actions are implemented.
 - Android may throttle background networking; keep the foreground notification and battery exemption.
 - The Android APK was verified end-to-end on an Android 15 VM; the desktop build and OTA flow were verified on Windows. A physical Android 17 device was not tested here.
+- Linux topmost/positioning depends on X11/XWayland and the compositor; Linux OTA is manual extract-and-restart and relies on a player such as `aplay` or `paplay` for sound.
 - Public GitHub releases only; private repository authentication is not implemented.

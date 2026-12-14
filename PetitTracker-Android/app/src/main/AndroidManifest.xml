@@ -37,6 +37,12 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".AccentActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/AccentTheme" />
+
         <service
             android:name=".TrackerService"
             android:exported="false"

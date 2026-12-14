@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PetitTracker by Belka</string>
+    <string name="app_name">PetitTracker</string>
     <string name="author_label">by Belka · belka.eu.org</string>
     <string name="author_url">https://belka.eu.org</string>
     <string name="update_repo">BelkaBoi/petittracker</string>
