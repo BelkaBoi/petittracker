@@ -96,6 +96,7 @@ public final class TrackerService extends Service {
         while (running) {
             long started = System.currentTimeMillis();
             syncMenuOverlay();
+            UpdateManager.periodicCheck(this);
             List<String> ids = snapshotSelected();
             if (ids.isEmpty()) {
                 TrackerStatus.status = "No modes selected";

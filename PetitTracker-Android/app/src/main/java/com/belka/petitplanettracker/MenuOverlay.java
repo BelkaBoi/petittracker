@@ -62,11 +62,13 @@ final class MenuOverlay {
     private Button overlayButton;
     private Button notificationButton;
     private Button batteryButton;
+    private TextView resizeGrip;
     private WindowManager.LayoutParams params;
     private boolean attached;
     private boolean suppressed;
     private boolean menuHidden;
     private int menuWidthPx;
+    private int menuHeightPx;
     private int statusBarPx;
 
     MenuOverlay(Context context) {
@@ -113,16 +115,35 @@ final class MenuOverlay {
         }
         if (params == null) {
             params = new WindowManager.LayoutParams(
-                menuWidthPx,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                menuHidden ? WindowManager.LayoutParams.WRAP_CONTENT : menuWidthPx,
+                menuHidden ? WindowManager.LayoutParams.WRAP_CONTENT : menuHeightPx,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                    | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT
             );
             params.gravity = Gravity.TOP | Gravity.START;
             params.x = dp(8);
             params.y = statusBarPx + dp(8);
+            int minWidth = Math.max(dp(140), Math.min(dp(200), screenWidthPx() - dp(16)));
+            int minHeight = Math.max(
+                dp(120),
+                Math.min(dp(160), screenHeightPx() - statusBarPx - dp(16))
+            );
+            OverlayGestures.attachResize(
+                context,
+                windowManager,
+                root,
+                params,
+                resizeGrip,
+                minWidth,
+                minHeight,
+                (width, height) -> {
+                    menuWidthPx = width;
+                    menuHeightPx = height;
+                }
+            );
         }
         try {
             windowManager.addView(root, params);
@@ -131,7 +152,6 @@ final class MenuOverlay {
             Log.w(LOG_TAG, "menu overlay failed to attach", exception);
             return;
         }
-        menuPanel.post(this::resizeToContent);
         main.removeCallbacks(ticker);
         main.post(ticker);
     }
@@ -154,8 +174,25 @@ final class MenuOverlay {
         root = new FrameLayout(context);
         root.setClipChildren(false);
 
-        int screen = context.getResources().getDisplayMetrics().widthPixels;
-        menuWidthPx = Math.min(dp(360), screen - dp(20));
+        int screenWidth = screenWidthPx();
+        int screenHeight = screenHeightPx();
+        menuWidthPx = Math.min(
+            dp(280),
+            Math.min(screenWidth - dp(16), Math.round(screenWidth * 0.72f))
+        );
+        menuWidthPx = Math.max(dp(200), menuWidthPx);
+        menuHeightPx = Math.min(dp(520), Math.round(screenHeight * 0.62f));
+        menuHeightPx = Math.max(
+            dp(200),
+            Math.min(menuHeightPx, screenHeight - statusBarPx - dp(16))
+        );
+        root.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                hideMenu();
+                return true;
+            }
+            return false;
+        });
 
         handleButton = new Button(context);
         handleButton.setText("☰");
@@ -179,8 +216,8 @@ final class MenuOverlay {
         menuPanel.setBackgroundColor(BG);
         menuPanel.setElevation(dp(12));
         FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(
-            menuWidthPx,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
             Gravity.TOP | Gravity.START
         );
         root.addView(menuPanel, menuParams);
@@ -190,7 +227,7 @@ final class MenuOverlay {
         scroll.setBackgroundColor(BG);
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(18), dp(10), dp(18), dp(28));
+        content.setPadding(dp(14), dp(8), dp(14), dp(38));
         content.setBackgroundColor(BG);
         scroll.addView(content, new ScrollView.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -198,7 +235,7 @@ final class MenuOverlay {
         ));
         menuPanel.addView(scroll, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
         LinearLayout titleRow = new LinearLayout(context);
@@ -217,7 +254,7 @@ final class MenuOverlay {
         titleView = new TextView(context);
         titleView.setText("PetitTracker");
         titleView.setTextColor(accent);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         titleView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         titleRow.addView(titleView, new LinearLayout.LayoutParams(
             0,
@@ -371,40 +408,40 @@ final class MenuOverlay {
 
         TextView hint = new TextView(context);
         hint.setText(
-            "This menu floats over other apps. Drag the grip or title to move it. "
-                + "Tap ‹ to hide the menu; tap ☰ to reopen it. "
-                + "Codes appear as overlays after you select modes. "
-                + "Copy closes the code card and shows Keep/Sold out. "
-                + "Sold out bans a code until the next midnight reset."
+            "This menu floats over other apps. Drag the grip or title to move it, "
+                + "drag the ◢ corner to resize, or tap outside to hide it. "
+                + "Tap ‹ to hide it to ☰; tap ☰ to reopen. "
+                + "Codes appear as overlays after you select modes."
         );
         hint.setTextColor(MUTED);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         hint.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        hintParams.topMargin = dp(18);
+        hintParams.topMargin = dp(16);
         content.addView(hint, hintParams);
 
         refreshModes();
         refreshStatus();
         refreshPermissions();
-    }
 
-    private void resizeToContent() {
-        if (scroll == null || content == null) {
-            return;
-        }
-        int maxHeight = screenHeightPx() - statusBarPx - dp(30);
-        int width = Math.max(dp(120), menuWidthPx - dp(36));
-        content.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        resizeGrip = new TextView(context);
+        resizeGrip.setText("◢");
+        resizeGrip.setTextColor(MUTED);
+        resizeGrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        resizeGrip.setGravity(Gravity.CENTER);
+        resizeGrip.setContentDescription("Resize tracker menu");
+        resizeGrip.setBackground(rounded(0xCC3A3D43, dp(8)));
+        resizeGrip.setElevation(dp(14));
+        FrameLayout.LayoutParams resizeParams = new FrameLayout.LayoutParams(
+            dp(36),
+            dp(36),
+            Gravity.BOTTOM | Gravity.END
         );
-        ViewGroup.LayoutParams params = scroll.getLayoutParams();
-        params.height = Math.min(content.getMeasuredHeight(), maxHeight);
-        scroll.setLayoutParams(params);
+        resizeParams.setMargins(0, 0, dp(4), dp(4));
+        root.addView(resizeGrip, resizeParams);
     }
 
     private void tick() {
@@ -518,8 +555,16 @@ final class MenuOverlay {
         }
         menuHidden = true;
         menuPanel.setVisibility(View.GONE);
+        resizeGrip.setVisibility(View.GONE);
         handleButton.setVisibility(View.VISIBLE);
-        resizeToContent();
+        if (params != null) {
+            params.width = WindowManager.LayoutParams.WRAP_CONTENT;
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            try {
+                windowManager.updateViewLayout(root, params);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void showMenu() {
@@ -528,8 +573,16 @@ final class MenuOverlay {
         }
         menuHidden = false;
         menuPanel.setVisibility(View.VISIBLE);
+        resizeGrip.setVisibility(View.VISIBLE);
         handleButton.setVisibility(View.GONE);
-        resizeToContent();
+        if (params != null) {
+            params.width = menuWidthPx;
+            params.height = menuHeightPx;
+            try {
+                windowManager.updateViewLayout(root, params);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void openCodes() {
@@ -713,11 +766,11 @@ final class MenuOverlay {
     }
 
     private int screenWidthPx() {
-        return context.getResources().getDisplayMetrics().widthPixels;
+        return OverlayGestures.screenSize(context)[0];
     }
 
     private int screenHeightPx() {
-        return context.getResources().getDisplayMetrics().heightPixels;
+        return OverlayGestures.screenSize(context)[1];
     }
 
     private void toast(String message) {

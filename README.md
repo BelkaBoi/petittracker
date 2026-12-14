@@ -96,7 +96,7 @@ At local midnight, `shown`, `banned`, and `history` are cleared. The daily code 
 - Android: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
 - Linux: [petittracker-linux.tar.gz](https://github.com/BelkaBoi/petittracker/releases/latest/download/petittracker-linux.tar.gz) — extract and run `python3 petittracker.py`; source in [`petittracker-linux/`](petittracker-linux/README.md).
 
-Current release: **v2.0.4**. The Windows EXE is an unsigned PyInstaller build; the Android APK is debug-signed for sideloading. Both are personal-use builds. The Linux port is a Python/Tkinter script.
+Current release: **v2.0.5**. The Windows EXE is an unsigned PyInstaller build; the Android APK is debug-signed for sideloading. Both are personal-use builds. The Linux port is a Python/Tkinter script.
 
 `dist/` is build output and is ignored by git. A clean clone has no binaries in `dist/` until you build them or download a release.
 
@@ -140,7 +140,7 @@ First run:
 3. Optionally allow **Ignore battery optimizations** so Android does not throttle the 5-second polling.
 4. Select modes. The app starts with none selected.
 
-The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The **main menu is a floating, movable overlay** that starts in the top-left corner over other apps, not inside the app window. Drag the grip or title to move it; tap `‹` to hide it to the small `☰` handle and tap `☰` to reopen it. Opening **Codes list** hides the menu overlay completely until the Codes page is closed. The launcher label is **PetitTracker** and the icon is built from `petittrackericon.svg`. The launcher activity is a short intro explaining each permission (with Android restricted-settings steps) and a **Start tracker** button. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
+The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The **main menu is a floating, movable overlay** that starts in the top-left corner over other apps, not inside the app window. Drag the grip or title to move it, drag the `◢` corner to resize it, or tap outside to collapse it; tap `‹` to hide it to the small `☰` handle and tap `☰` to reopen it. Alert and status cards are draggable and resizable the same way. Opening **Codes list** hides the menu overlay completely until the Codes page is closed. The launcher label is **PetitTracker** and the icon is built from `petittrackericon.svg`. The launcher activity is a short intro explaining each permission (with Android restricted-settings steps) and a **Start tracker** button. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
 
 State is stored in Android `SharedPreferences` (`tracker_state` and `settings`); there is no cloud sync.
 
@@ -165,7 +165,7 @@ All three apps check the public GitHub Releases feed for `BelkaBoi/petittracker`
 - **Android**: the repository is compiled into `PetitTracker-Android\app\src\main\res\values\strings.xml`. The app downloads the APK through `DownloadManager`, handles the download-complete receiver, and opens the system installer. The user must allow installs from PetitTracker.
 - **Linux**: the repository defaults to `BelkaBoi/petittracker` and the asset `petittracker-linux.tar.gz`; `update_config.json` / `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` override them. A newer archive is downloaded to `~/Downloads` after size and gzip-header checks, and the app shows the path for manual extraction.
 
-Publish a release with a higher tag, for example `v2.0.5`, and attach `PetitTracker.exe`, `PetitTracker.apk`, and (for Linux) `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. Android updates must use the same signing key. The private keystore is `PetitTracker-Android\keystore\petittracker.jks`; it is intentionally ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing. `.\build-apk.ps1 -CreateDebugKey` creates a new install-only key (it cannot update over an APK signed with the old key).
+Publish a release with a higher tag, for example `v2.0.6`, and attach `PetitTracker.exe`, `PetitTracker.apk`, and (for Linux) `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. Android updates must use the same signing key. The private keystore is `PetitTracker-Android\keystore\petittracker.jks`; it is intentionally ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing. `.\build-apk.ps1 -CreateDebugKey` creates a new install-only key (it cannot update over an APK signed with the old key).
 
 ## Build Android
 

@@ -45,8 +45,10 @@ final class UpdateManager {
     private static final int UPDATE_NOTIFICATION_ID = 2001;
     private static final int UPDATE_REQUEST_CODE = 2001;
 
+    private static final long RECHECK_INTERVAL_MS = 30 * 60 * 1000L;
     private static volatile boolean checked = false;
     private static volatile boolean checking = false;
+    private static volatile long lastCheckAt = 0L;
     private static WeakReference<Activity> foregroundActivity = new WeakReference<>(null);
 
     private UpdateManager() {
@@ -62,6 +64,18 @@ final class UpdateManager {
         }
     }
 
+    static void periodicCheck(Context context) {
+        if (checking) {
+            return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (lastCheckAt != 0L && now - lastCheckAt < RECHECK_INTERVAL_MS) {
+            return;
+        }
+        checked = false;
+        check(context);
+    }
+
     static void check(Context context) {
         if (checked || checking) {
             return;
@@ -71,6 +85,7 @@ final class UpdateManager {
             return;
         }
         checking = true;
+        lastCheckAt = android.os.SystemClock.elapsedRealtime();
         String agent = "PetitTracker/" + versionName(context);
         new Thread(() -> {
             try {
