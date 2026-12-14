@@ -26,6 +26,7 @@ foreach ($path in @($androidJar, $aapt2, $d8, $zipalign, $apksigner, $jar, $keyt
 
 $manifest = Join-Path $project 'app\src\main\AndroidManifest.xml'
 $res = Join-Path $project 'app\src\main\res'
+$assets = Join-Path $project 'app\src\main\assets'
 $java = Join-Path $project 'app\src\main\java'
 $build = Join-Path $project 'build\manual'
 $dist = Join-Path $project 'dist'
@@ -47,14 +48,18 @@ $keystoreDir = Join-Path $project 'keystore'
 New-Item -ItemType Directory -Force -Path $keystoreDir | Out-Null
 $keystore = Join-Path $keystoreDir 'petittracker.jks'
 $outApk = Join-Path $dist 'PetitTracker.apk'
-$versionCode = 8
-$versionName = '2.0.6'
+$versionCode = 9
+$versionName = '2.0.7'
 
 & $aapt2 compile --dir $res -o $resZip
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 
 $targetSdk = if ((Split-Path -Leaf $platform) -eq 'android-37.0') { '37' } else { '34' }
-& $aapt2 link -o $baseApk -I $androidJar --manifest $manifest $resZip --java $gen --min-sdk-version 26 --target-sdk-version $targetSdk --version-code $versionCode --version-name $versionName
+$linkArgs = @('-o', $baseApk, '-I', $androidJar, '--manifest', $manifest, $resZip, '--java', $gen, '--min-sdk-version', 26, '--target-sdk-version', $targetSdk, '--version-code', $versionCode, '--version-name', $versionName)
+if (Test-Path $assets) {
+    $linkArgs += @('-A', $assets)
+}
+& $aapt2 link @linkArgs
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
 $rJava = Get-ChildItem (Join-Path $gen 'com\belka\petitplanettracker') -Filter R.java -Recurse | Select-Object -First 1

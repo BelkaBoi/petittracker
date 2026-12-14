@@ -25,9 +25,10 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.0.6"
+APP_VERSION = "2.0.7"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
+FONT_FAMILY = "Plus Jakarta Sans"
 SERVERS = [
     {"id": "eu", "label": "EU"},
     {"id": "asia", "label": "Asia"},
@@ -79,6 +80,41 @@ DEFAULT_ACCENT = "#f5c542"
 ACCENT = DEFAULT_ACCENT
 DANGER = "#ff8a80"
 DANGER_BG = "#c0392b"
+
+
+def load_embedded_font():
+    candidates = [
+        os.path.join(RESOURCE_DIR, "fonts", "PlusJakartaSans-Variable.ttf"),
+        os.path.join(APP_DIR, "fonts", "PlusJakartaSans-Variable.ttf"),
+    ]
+    font_path = next((path for path in candidates if os.path.exists(path)), None)
+    if not font_path:
+        return False
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            added = ctypes.windll.gdi32.AddFontResourceExW(font_path, 0x10, 0)
+            if added == 0:
+                added = ctypes.windll.gdi32.AddFontResourceW(font_path)
+            return added > 0
+        except Exception:
+            return False
+    try:
+        fonts_dir = os.path.join(os.path.expanduser("~"), ".fonts")
+        os.makedirs(fonts_dir, exist_ok=True)
+        target = os.path.join(fonts_dir, "PlusJakartaSans-Variable.ttf")
+        if not os.path.exists(target) or os.path.getmtime(target) < os.path.getmtime(font_path):
+            shutil.copy2(font_path, target)
+        subprocess.run(
+            ["fc-cache", "-f", fonts_dir],
+            timeout=15,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return True
+    except Exception:
+        return False
 
 
 def normalize_hex(value, fallback=DEFAULT_ACCENT):
@@ -674,7 +710,7 @@ class Popup:
             text=self.item_name,
             bg=PANEL,
             fg=ACCENT,
-            font=("Segoe UI", 14, "bold"),
+            font=(FONT_FAMILY, 14, "bold"),
         )
         self.title_label.pack(side="left")
         tk.Label(
@@ -682,7 +718,7 @@ class Popup:
             text=rack["planet"],
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 10),
+            font=(FONT_FAMILY, 10),
         ).pack(side="right")
 
         code_row = tk.Frame(self.win, bg=PANEL)
@@ -700,7 +736,7 @@ class Popup:
             text=format_amount_price(rack),
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
         )
         meta.pack(anchor="w", padx=14)
 
@@ -714,7 +750,7 @@ class Popup:
             activebackground=accent_active(ACCENT),
             activeforeground=text_on(ACCENT),
             relief="flat",
-            font=("Segoe UI", 10, "bold"),
+            font=(FONT_FAMILY, 10, "bold"),
             padx=16,
             pady=4,
             cursor="hand2",
@@ -729,7 +765,7 @@ class Popup:
             activebackground="#3a3d43",
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 10),
+            font=(FONT_FAMILY, 10),
             padx=12,
             pady=4,
             cursor="hand2",
@@ -785,7 +821,7 @@ class StatusPanel:
             text=self.item_name,
             bg=PANEL,
             fg=ACCENT,
-            font=("Segoe UI", 10, "bold"),
+            font=(FONT_FAMILY, 10, "bold"),
             anchor="w",
         )
         self.item_label.pack(fill="x", padx=10, pady=(7, 0))
@@ -794,7 +830,7 @@ class StatusPanel:
             text=f"{self.planet} · {self.code}",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(FONT_FAMILY, 8),
             anchor="w",
         ).pack(fill="x", padx=10, pady=(0, 1))
         tk.Label(
@@ -802,7 +838,7 @@ class StatusPanel:
             text=format_amount_price(rack),
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(FONT_FAMILY, 8),
             anchor="w",
         ).pack(fill="x", padx=10, pady=(0, 2))
 
@@ -816,7 +852,7 @@ class StatusPanel:
             activebackground="#3a3d43",
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
             padx=14,
             pady=2,
             cursor="hand2",
@@ -830,7 +866,7 @@ class StatusPanel:
             activebackground="#e74c3c",
             activeforeground="#ffffff",
             relief="flat",
-            font=("Segoe UI", 9, "bold"),
+            font=(FONT_FAMILY, 9, "bold"),
             padx=14,
             pady=2,
             cursor="hand2",
@@ -873,7 +909,7 @@ class CodesWindow:
             text="Codes · current base",
             bg=BG,
             fg=ACCENT,
-            font=("Segoe UI", 15, "bold"),
+            font=(FONT_FAMILY, 15, "bold"),
         )
         self.title_label.pack(side="left")
         tk.Button(
@@ -884,7 +920,7 @@ class CodesWindow:
             activebackground="#3a3d43",
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
             padx=12,
             pady=3,
             cursor="hand2",
@@ -903,7 +939,7 @@ class CodesWindow:
                 activebackground="#3a3d43",
                 activeforeground=FG,
                 relief="flat",
-                font=("Segoe UI", 10, "bold"),
+                font=(FONT_FAMILY, 10, "bold"),
                 padx=16,
                 pady=4,
                 cursor="hand2",
@@ -927,7 +963,7 @@ class CodesWindow:
                 activebackground="#3a3d43",
                 activeforeground=FG,
                 relief="flat",
-                font=("Segoe UI", 8),
+                font=(FONT_FAMILY, 8),
                 padx=7,
                 pady=3,
                 cursor="hand2",
@@ -1042,7 +1078,7 @@ class CodesWindow:
                 text="No codes in this list yet today.",
                 bg=BG,
                 fg=MUTED,
-                font=("Segoe UI", 10),
+                font=(FONT_FAMILY, 10),
             ).pack(pady=30)
         else:
             for entry in rows:
@@ -1066,14 +1102,14 @@ class CodesWindow:
             text=entry.get("item_name") or "?",
             bg=PANEL,
             fg=ACCENT,
-            font=("Segoe UI", 11, "bold"),
+            font=(FONT_FAMILY, 11, "bold"),
         ).pack(side="left")
         tk.Label(
             top,
             text="Banned" if banned else "Kept",
             bg=PANEL,
             fg=DANGER if banned else MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(FONT_FAMILY, 9, "bold"),
         ).pack(side="right")
 
         tk.Label(
@@ -1081,7 +1117,7 @@ class CodesWindow:
             text=entry.get("planet") or "—",
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 10),
+            font=(FONT_FAMILY, 10),
             anchor="w",
         ).pack(fill="x", padx=12, pady=(3, 0))
         tk.Label(
@@ -1097,7 +1133,7 @@ class CodesWindow:
             text=format_amount_price(entry, include_total=True),
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
             anchor="w",
         ).pack(fill="x", padx=12)
         times = (
@@ -1110,7 +1146,7 @@ class CodesWindow:
             text=times,
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(FONT_FAMILY, 8),
             anchor="w",
         ).pack(fill="x", padx=12, pady=(0, 6))
 
@@ -1125,7 +1161,7 @@ class CodesWindow:
                 activebackground=accent_active(ACCENT),
                 activeforeground=text_on(ACCENT),
                 relief="flat",
-                font=("Segoe UI", 9, "bold"),
+                font=(FONT_FAMILY, 9, "bold"),
                 padx=12,
                 pady=3,
                 cursor="hand2",
@@ -1140,7 +1176,7 @@ class CodesWindow:
                 activebackground="#e74c3c",
                 activeforeground="#ffffff",
                 relief="flat",
-                font=("Segoe UI", 9, "bold"),
+                font=(FONT_FAMILY, 9, "bold"),
                 padx=12,
                 pady=3,
                 cursor="hand2",
@@ -1161,6 +1197,7 @@ class App:
     def __init__(self):
         global ACCENT
         global SERVER
+        load_embedded_font()
         settings = load_settings()
         ACCENT = settings["accent"]
         SERVER = settings["server"]
@@ -1190,7 +1227,7 @@ class App:
             text=APP_NAME,
             bg=BG,
             fg=ACCENT,
-            font=("Segoe UI", 15, "bold"),
+            font=(FONT_FAMILY, 15, "bold"),
         )
         self.header_title.pack(anchor="w")
         self.author_label = tk.Label(
@@ -1198,7 +1235,7 @@ class App:
             text=APP_AUTHOR_LABEL,
             bg=BG,
             fg=ACCENT,
-            font=("Segoe UI", 8, "underline"),
+            font=(FONT_FAMILY, 8, "underline"),
             cursor="hand2",
         )
         self.author_label.pack(anchor="w")
@@ -1208,7 +1245,7 @@ class App:
             text=f"server {SERVER.upper()} · v{APP_VERSION}",
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
         )
         self.server_header_label.pack(side="right")
 
@@ -1226,7 +1263,7 @@ class App:
                 activebackground="#3a3d43",
                 activeforeground=FG,
                 relief="flat",
-                font=("Segoe UI", 9),
+                font=(FONT_FAMILY, 9),
                 padx=8,
                 pady=3,
                 cursor="hand2",
@@ -1243,7 +1280,7 @@ class App:
             text="Server",
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(FONT_FAMILY, 9, "bold"),
         ).pack(side="left", padx=(0, 8))
         self.server_buttons = {}
         for entry in SERVERS:
@@ -1255,7 +1292,7 @@ class App:
                 activebackground="#3a3d43",
                 activeforeground=FG,
                 relief="flat",
-                font=("Segoe UI", 9, "bold"),
+                font=(FONT_FAMILY, 9, "bold"),
                 padx=12,
                 pady=3,
                 cursor="hand2",
@@ -1275,7 +1312,7 @@ class App:
             activebackground="#3a3d43",
             activeforeground=ACCENT,
             relief="flat",
-            font=("Segoe UI", 9, "bold"),
+            font=(FONT_FAMILY, 9, "bold"),
             padx=12,
             pady=3,
             cursor="hand2",
@@ -1290,7 +1327,7 @@ class App:
             activebackground="#3a3d43",
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
             padx=12,
             pady=3,
             cursor="hand2",
@@ -1303,7 +1340,7 @@ class App:
             text="No modes selected",
             bg=BG,
             fg=FG,
-            font=("Segoe UI", 10),
+            font=(FONT_FAMILY, 10),
             justify="left",
             anchor="w",
             wraplength=388,
@@ -1315,7 +1352,7 @@ class App:
             text="select one or more modes",
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
             justify="left",
             anchor="w",
             wraplength=388,
@@ -1329,7 +1366,7 @@ class App:
             text=f"every {POLL_SECONDS} s · cooldown {COOLDOWN_SECONDS // 60} min",
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
         ).pack(side="left")
         tk.Button(
             footer,
@@ -1339,7 +1376,7 @@ class App:
             activebackground="#3a3d43",
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 9),
+            font=(FONT_FAMILY, 9),
             padx=14,
             pady=3,
             cursor="hand2",

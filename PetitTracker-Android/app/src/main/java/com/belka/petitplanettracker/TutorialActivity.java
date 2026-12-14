@@ -40,7 +40,7 @@ public final class TutorialActivity extends Activity {
         title.setText("Restricted settings tutorial");
         title.setTextColor(AppSettings.accent(this));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(Fonts.sans(this, Typeface.BOLD));
         title.setLayoutParams(new LinearLayout.LayoutParams(
             0,
             ViewGroup.LayoutParams.WRAP_CONTENT,

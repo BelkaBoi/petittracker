@@ -52,6 +52,7 @@ New drops land as a small overlay you can drag, resize, and dismiss in one tap. 
 - **Smart cooldowns** — no repeat spam, no missed racks
 - **Overlay UI** (Android) — draggable, resizable cards and menu
 - **Accent color** — match your setup
+- **Plus Jakarta Sans** — one modern typeface across Windows, Android and Linux
 - **OTA updates** — Windows self-replaces, Android installs the APK, Linux shows the archive path
 
 ## Permissions (Android)
@@ -106,4 +107,4 @@ No license file is included; all rights reserved unless one is added.
 [release-url]: https://github.com/BelkaBoi/petittracker/releases/latest
 [stars]: https://img.shields.io/github/stars/BelkaBoi/petittracker?style=flat-square
 [stars-url]: https://github.com/BelkaBoi/petittracker/stargazers
-[platforms]: https://img.shields.io/badge/Windows%20%7C%20Android%20%7C%20Linux-2.0.6-3DDC84?style=flat-square
+[platforms]: https://img.shields.io/badge/Windows%20%7C%20Android%20%7C%20Linux-2.0.7-3DDC84?style=flat-square

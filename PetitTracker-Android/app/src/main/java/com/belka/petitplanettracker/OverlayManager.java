@@ -246,7 +246,7 @@ final class OverlayManager {
 
         int codeSize = status ? 14 : 20;
         TextView code = text(rack.code, codeSize, 0xFFFFFFFF, true);
-        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        code.setTypeface(Fonts.mono(context));
         code.setSingleLine(true);
         code.setEllipsize(TextUtils.TruncateAt.END);
         code.setPadding(0, dp(2), 0, dp(2));
@@ -363,7 +363,7 @@ final class OverlayManager {
         button.setEllipsize(TextUtils.TruncateAt.END);
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         button.setTextColor(foreground);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTypeface(Fonts.sans(context, Typeface.BOLD));
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(background);
         shape.setCornerRadius(dp(10));
@@ -387,7 +387,7 @@ final class OverlayManager {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         view.setTextColor(color);
         if (bold) {
-            view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            view.setTypeface(Fonts.sans(context, Typeface.BOLD));
         }
         view.setPadding(0, dp(1), 0, dp(1));
         return view;

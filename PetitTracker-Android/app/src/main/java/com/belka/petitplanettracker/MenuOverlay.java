@@ -259,7 +259,7 @@ final class MenuOverlay {
         titleView.setText("PetitTracker");
         titleView.setTextColor(accent);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        titleView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        titleView.setTypeface(Fonts.sans(context, Typeface.BOLD));
         titleRow.addView(titleView, new LinearLayout.LayoutParams(
             0,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -288,7 +288,7 @@ final class MenuOverlay {
         authorView.setText(R.string.author_label);
         authorView.setTextColor(accent);
         authorView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        authorView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        authorView.setTypeface(Fonts.sans(context, Typeface.BOLD));
         authorView.setPadding(0, dp(2), 0, 0);
         authorView.setOnClickListener(v -> {
             try {
@@ -356,7 +356,7 @@ final class MenuOverlay {
             button.setText(item.name);
             button.setAllCaps(false);
             button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            button.setTypeface(Fonts.sans(context, Typeface.BOLD));
             LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
                 0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -393,7 +393,7 @@ final class MenuOverlay {
         statusView = new TextView(context);
         statusView.setTextColor(FG);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        statusView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        statusView.setTypeface(Fonts.sans(context, Typeface.BOLD));
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -415,7 +415,7 @@ final class MenuOverlay {
         permissionsTitle.setText("Permissions");
         permissionsTitle.setTextColor(FG);
         permissionsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        permissionsTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        permissionsTitle.setTypeface(Fonts.sans(context, Typeface.BOLD));
         LinearLayout.LayoutParams permissionsTitleParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -831,7 +831,7 @@ final class MenuOverlay {
         button.setAllCaps(false);
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         button.setTextColor(foreground);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTypeface(Fonts.sans(context, Typeface.BOLD));
         button.setBackground(rounded(background, dp(12)));
         return button;
     }

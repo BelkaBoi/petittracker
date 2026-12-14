@@ -2,6 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $project = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sound = Join-Path $project 'sound.mp3'
+$font = Join-Path $project 'fonts\PlusJakartaSans-Variable.ttf'
 $script = Join-Path $project 'petittracker.py'
 $dist = Join-Path $project 'dist'
 $exe = Join-Path $dist 'PetitTracker.exe'
@@ -12,12 +13,16 @@ if (-not (Test-Path $script)) {
 if (-not (Test-Path $sound)) {
     throw "Missing sound: $sound"
 }
+if (-not (Test-Path $font)) {
+    throw "Missing font: $font"
+}
 
 Push-Location $project
 try {
     python -m PyInstaller --noconfirm --clean --onefile --windowed `
         --name PetitTracker `
         --add-data "$sound;." `
+        --add-data "$font;fonts" `
         $script
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
 } finally {

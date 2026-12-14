@@ -83,14 +83,14 @@ public final class MainActivity extends Activity {
         title.setText("PetitTracker");
         title.setTextColor(accent);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(Fonts.sans(this, Typeface.BOLD));
         box.addView(title);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("gameta.gg offers tracker for Petit Planet");
         subtitle.setTextColor(FG);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        subtitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        subtitle.setTypeface(Fonts.sans(this, Typeface.BOLD));
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -119,7 +119,7 @@ public final class MainActivity extends Activity {
         permTitle.setText("Permissions");
         permTitle.setTextColor(FG);
         permTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        permTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        permTitle.setTypeface(Fonts.sans(this, Typeface.BOLD));
         LinearLayout.LayoutParams permTitleParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -170,7 +170,7 @@ public final class MainActivity extends Activity {
         startButton.setText("Start tracker");
         startButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         startButton.setTextColor(AppSettings.textOn(accent));
-        startButton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        startButton.setTypeface(Fonts.sans(this, Typeface.BOLD));
         startButton.setPadding(dp(12), dp(12), dp(12), dp(12));
         startButton.setBackground(rounded(accent, dp(14)));
         startButton.setOnClickListener(v -> onStartClicked());
@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
         title.setText(titleText);
         title.setTextColor(FG);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(Fonts.sans(this, Typeface.BOLD));
         card.addView(title);
 
         TextView body = new TextView(this);
@@ -255,7 +255,7 @@ public final class MainActivity extends Activity {
         action.setAllCaps(false);
         action.setText(actionText);
         action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        action.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        action.setTypeface(Fonts.sans(this, Typeface.BOLD));
         action.setTextColor(primary ? AppSettings.textOn(accent) : FG);
         action.setBackground(rounded(primary ? accent : BUTTON, dp(10)));
         action.setPadding(dp(10), dp(6), dp(10), dp(6));
@@ -286,7 +286,7 @@ public final class MainActivity extends Activity {
         title.setText("Permission won't turn on?");
         title.setTextColor(accent);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(Fonts.sans(this, Typeface.BOLD));
         card.addView(title);
 
         TextView body = new TextView(this);
@@ -314,7 +314,7 @@ public final class MainActivity extends Activity {
         appInfo.setAllCaps(false);
         appInfo.setText("Open App info");
         appInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        appInfo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        appInfo.setTypeface(Fonts.sans(this, Typeface.BOLD));
         appInfo.setTextColor(FG);
         appInfo.setBackground(rounded(BUTTON, dp(10)));
         appInfo.setPadding(dp(10), dp(6), dp(10), dp(6));
@@ -330,7 +330,7 @@ public final class MainActivity extends Activity {
         tutorial.setAllCaps(false);
         tutorial.setText("Watch tutorial");
         tutorial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tutorial.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tutorial.setTypeface(Fonts.sans(this, Typeface.BOLD));
         tutorial.setTextColor(AppSettings.textOn(accent));
         tutorial.setBackground(rounded(accent, dp(10)));
         tutorial.setPadding(dp(10), dp(6), dp(10), dp(6));

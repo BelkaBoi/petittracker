@@ -75,7 +75,7 @@ public final class CodesActivity extends Activity {
         title.setText("Codes · PetitTracker");
         title.setTextColor(accent);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(Fonts.sans(this, Typeface.BOLD));
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         titleParams.leftMargin = dp(4);
         top.addView(title, titleParams);
@@ -151,7 +151,7 @@ public final class CodesActivity extends Activity {
         Button button = new Button(this);
         button.setAllCaps(false);
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTypeface(Fonts.sans(this, Typeface.BOLD));
         button.setTextColor(FG);
         GradientDrawable background = new GradientDrawable();
         background.setColor(PANEL);
@@ -284,13 +284,13 @@ public final class CodesActivity extends Activity {
         name.setText(entry.itemName);
         name.setTextColor(accent);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        name.setTypeface(Fonts.sans(this, Typeface.BOLD));
         header.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView status = new TextView(this);
         status.setText(entry.banned ? "Banned" : "Kept");
         status.setTextColor(entry.banned ? DANGER : MUTED);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        status.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        status.setTypeface(Fonts.sans(this, Typeface.BOLD));
         header.addView(status);
         card.addView(header);
 
@@ -304,7 +304,7 @@ public final class CodesActivity extends Activity {
         code.setText(entry.code);
         code.setTextColor(0xFFFFFFFF);
         code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        code.setTypeface(Fonts.mono(this));
         card.addView(code);
 
         TextView info = new TextView(this);
@@ -329,7 +329,7 @@ public final class CodesActivity extends Activity {
         action.setAllCaps(false);
         action.setText(entry.banned ? "Restore" : "Ban for today");
         action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        action.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        action.setTypeface(Fonts.sans(this, Typeface.BOLD));
         int actionBackground = entry.banned ? accent : DANGER_BG;
         int foreground = entry.banned ? AppSettings.textOn(accent) : 0xFFFFFFFF;
         action.setTextColor(foreground);

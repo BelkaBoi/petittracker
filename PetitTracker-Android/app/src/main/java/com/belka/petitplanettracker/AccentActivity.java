@@ -40,14 +40,14 @@ public final class AccentActivity extends Activity {
         title.setText("Accent color");
         title.setTextColor(FG);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTypeface(Fonts.sans(this, Typeface.BOLD));
         root.addView(title);
 
         TextView presets = new TextView(this);
         presets.setText("Preset colors");
         presets.setTextColor(FG);
         presets.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        presets.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        presets.setTypeface(Fonts.sans(this, Typeface.BOLD));
         LinearLayout.LayoutParams presetsParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -87,7 +87,7 @@ public final class AccentActivity extends Activity {
         customLabel.setText("Custom hex");
         customLabel.setTextColor(FG);
         customLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        customLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        customLabel.setTypeface(Fonts.sans(this, Typeface.BOLD));
         LinearLayout.LayoutParams customLabelParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -120,7 +120,7 @@ public final class AccentActivity extends Activity {
         apply.setAllCaps(false);
         apply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         apply.setTextColor(AppSettings.textOn(accent));
-        apply.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        apply.setTypeface(Fonts.sans(this, Typeface.BOLD));
         apply.setBackground(rounded(accent, dp(12)));
         apply.setOnClickListener(v -> applyHex());
         buttons.addView(apply, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
