@@ -56,6 +56,7 @@ final class MenuOverlay {
     private TextView authorView;
     private TextView statusView;
     private TextView detailsView;
+    private TextView permissionsTitle;
     private Button hideButton;
     private Button codesButton;
     private Button accentButton;
@@ -382,7 +383,7 @@ final class MenuOverlay {
         detailsParams.topMargin = dp(4);
         content.addView(detailsView, detailsParams);
 
-        TextView permissionsTitle = new TextView(context);
+        permissionsTitle = new TextView(context);
         permissionsTitle.setText("Permissions");
         permissionsTitle.setTextColor(FG);
         permissionsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -514,19 +515,34 @@ final class MenuOverlay {
             return;
         }
         boolean overlay = Settings.canDrawOverlays(context);
-        overlayButton.setEnabled(!overlay);
-        overlayButton.setText(overlay ? "Overlay permission granted" : "Allow overlay");
+        overlayButton.setVisibility(overlay ? View.GONE : View.VISIBLE);
+        if (!overlay) {
+            overlayButton.setEnabled(true);
+            overlayButton.setText("Allow overlay");
+        }
 
         boolean notifications = Build.VERSION.SDK_INT < 33
             || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        notificationButton.setEnabled(!notifications);
-        notificationButton.setText(notifications ? "Notifications granted" : "Allow notifications");
+        notificationButton.setVisibility(notifications ? View.GONE : View.VISIBLE);
+        if (!notifications) {
+            notificationButton.setEnabled(true);
+            notificationButton.setText("Allow notifications");
+        }
 
         PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        boolean battery = power.isIgnoringBatteryOptimizations(context.getPackageName());
-        batteryButton.setEnabled(!battery);
-        batteryButton.setText(battery ? "Battery optimization off" : "Ignore battery optimizations");
+        boolean battery = power != null && power.isIgnoringBatteryOptimizations(context.getPackageName());
+        batteryButton.setVisibility(battery ? View.GONE : View.VISIBLE);
+        if (!battery) {
+            batteryButton.setEnabled(true);
+            batteryButton.setText("Ignore battery optimizations");
+        }
+
+        if (permissionsTitle != null) {
+            permissionsTitle.setVisibility(
+                overlay && notifications && battery ? View.GONE : View.VISIBLE
+            );
+        }
     }
 
     private void toggleMode(Item item) {

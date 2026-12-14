@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -22,7 +23,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -180,6 +183,7 @@ final class OverlayManager {
 
     private CardWindow createCard(Rack rack, boolean status, int width, int height, int x, int y) {
         int accent = AppSettings.accent(context);
+        TextScaleGroup texts = new TextScaleGroup();
         FrameLayout root = new FrameLayout(context);
 
         ScrollView scroll = new ScrollView(context);
@@ -208,7 +212,11 @@ final class OverlayManager {
         dragGrip.setContentDescription("Drag popup");
         header.addView(dragGrip);
 
-        TextView name = text(rack.itemName, status ? 12 : 14, accent, true);
+        int nameSize = status ? 12 : 14;
+        TextView name = text(rack.itemName, nameSize, accent, true);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        texts.add(name, nameSize);
         name.setLayoutParams(new LinearLayout.LayoutParams(
             0,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -216,28 +224,41 @@ final class OverlayManager {
         ));
         header.addView(name);
 
-        TextView planet = text(rack.planet, status ? 10 : 11, status ? MUTED : FG, false);
+        int planetSize = status ? 10 : 11;
+        TextView planet = text(rack.planet, planetSize, status ? MUTED : FG, false);
+        planet.setSingleLine(true);
+        planet.setEllipsize(TextUtils.TruncateAt.END);
+        planet.setMaxWidth(dp(110));
+        texts.add(planet, planetSize);
         header.addView(planet);
         content.addView(header);
 
-        TextView code = text(rack.code, status ? 14 : 20, 0xFFFFFFFF, true);
+        int codeSize = status ? 14 : 20;
+        TextView code = text(rack.code, codeSize, 0xFFFFFFFF, true);
         code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        code.setSingleLine(true);
+        code.setEllipsize(TextUtils.TruncateAt.END);
         code.setPadding(0, dp(2), 0, dp(2));
+        texts.add(code, codeSize);
         content.addView(code);
 
-        TextView info = text(rackInfo(rack), status ? 10 : 11, MUTED, false);
+        int infoSize = status ? 10 : 11;
+        TextView info = text(rackInfo(rack), infoSize, MUTED, false);
+        texts.add(info, infoSize);
         content.addView(info);
 
         LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         if (status) {
             Button keep = cardButton("Keep", STROKE, FG);
+            texts.add(keep, 12f);
             keep.setOnClickListener(v -> {
                 store.keep(rack.key);
                 removeStatus(rack.key);
             });
             buttons.addView(keep);
             Button soldOut = cardButton("Sold out", 0xFFC0392B, 0xFFFFFFFF);
+            texts.add(soldOut, 12f);
             soldOut.setOnClickListener(v -> {
                 store.ban(rack.key);
                 removeStatus(rack.key);
@@ -245,9 +266,11 @@ final class OverlayManager {
             buttons.addView(soldOut);
         } else {
             Button copy = cardButton("Copy", accent, AppSettings.textOn(accent));
+            texts.add(copy, 12f);
             copy.setOnClickListener(v -> copyAndDismiss(rack));
             buttons.addView(copy);
             Button close = cardButton("Close & Keep", STROKE, FG);
+            texts.add(close, 12f);
             close.setOnClickListener(v -> closeAndKeep(rack));
             buttons.addView(close);
         }
@@ -287,6 +310,7 @@ final class OverlayManager {
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = x;
         params.y = y;
+        texts.apply(scaleForWidth(width));
 
         OverlayGestures.attachDrag(context, windowManager, root, params, dragGrip);
         OverlayGestures.attachDrag(context, windowManager, root, params, name);
@@ -307,6 +331,7 @@ final class OverlayManager {
                     alertWidth = newWidth;
                     alertHeight = newHeight;
                 }
+                texts.apply(scaleForWidth(newWidth));
             }
         );
 
@@ -323,6 +348,8 @@ final class OverlayManager {
         Button button = new Button(context);
         button.setText(label);
         button.setAllCaps(false);
+        button.setSingleLine(true);
+        button.setEllipsize(TextUtils.TruncateAt.END);
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         button.setTextColor(foreground);
         button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -355,6 +382,14 @@ final class OverlayManager {
         return view;
     }
 
+    private float scaleForWidth(int width) {
+        if (defaultWidth <= 0) {
+            return 1f;
+        }
+        float scale = (float) width / (float) defaultWidth;
+        return Math.max(0.72f, Math.min(1.45f, scale));
+    }
+
     private String rackInfo(Rack rack) {
         String amount = rack.amount >= 0 ? String.valueOf(rack.amount) : "—";
         String price = rack.price >= 0 ? rack.price + "/item" : "—/item";
@@ -371,6 +406,25 @@ final class OverlayManager {
 
     private int dp(int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static final class TextScaleGroup {
+        private final List<TextView> views = new ArrayList<>();
+        private final List<Float> baseSizes = new ArrayList<>();
+
+        void add(TextView view, float baseSp) {
+            views.add(view);
+            baseSizes.add(baseSp);
+        }
+
+        void apply(float scale) {
+            for (int index = 0; index < views.size(); index++) {
+                views.get(index).setTextSize(
+                    TypedValue.COMPLEX_UNIT_SP,
+                    baseSizes.get(index) * scale
+                );
+            }
+        }
     }
 
     private static final class CardWindow {
