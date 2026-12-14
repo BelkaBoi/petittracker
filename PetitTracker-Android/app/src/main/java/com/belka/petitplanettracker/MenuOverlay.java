@@ -36,6 +36,8 @@ final class MenuOverlay {
     private static final int FG = 0xFFF2F3F5;
     private static final int MUTED = 0xFFA9ADB5;
     private static final String LOG_TAG = "PetitTracker";
+    private static volatile MenuOverlay instance;
+    private static volatile boolean suppressedForCodes;
 
     private final Context context;
     private final WindowManager windowManager;
@@ -62,6 +64,7 @@ final class MenuOverlay {
     private Button batteryButton;
     private WindowManager.LayoutParams params;
     private boolean attached;
+    private boolean suppressed;
     private boolean menuHidden;
     private int menuWidthPx;
     private int statusBarPx;
@@ -71,25 +74,56 @@ final class MenuOverlay {
         this.windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         this.accent = AppSettings.accent(context);
         this.lastAccent = accent;
+        this.suppressed = suppressedForCodes;
         this.statusBarPx = statusBarHeight();
+        instance = this;
         build();
     }
 
-    void attach() {
-        if (attached || !Settings.canDrawOverlays(context)) {
+    static void setSuppressedForCodes(boolean hide) {
+        suppressedForCodes = hide;
+        MenuOverlay current = instance;
+        if (current != null) {
+            current.main.post(() -> current.applySuppressed(hide));
+        }
+    }
+
+    private void applySuppressed(boolean hide) {
+        if (suppressed == hide) {
             return;
         }
-        params = new WindowManager.LayoutParams(
-            menuWidthPx,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        );
-        params.gravity = Gravity.TOP | Gravity.START;
-        params.x = dp(8);
-        params.y = statusBarPx + dp(8);
+        suppressed = hide;
+        if (hide) {
+            main.removeCallbacks(ticker);
+            if (attached) {
+                try {
+                    windowManager.removeView(root);
+                } catch (Exception ignored) {
+                }
+                attached = false;
+            }
+        } else {
+            attach();
+        }
+    }
+
+    void attach() {
+        if (attached || suppressed || !Settings.canDrawOverlays(context)) {
+            return;
+        }
+        if (params == null) {
+            params = new WindowManager.LayoutParams(
+                menuWidthPx,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            );
+            params.gravity = Gravity.TOP | Gravity.START;
+            params.x = dp(8);
+            params.y = statusBarPx + dp(8);
+        }
         try {
             windowManager.addView(root, params);
             attached = true;
@@ -104,14 +138,16 @@ final class MenuOverlay {
 
     void remove() {
         main.removeCallbacks(ticker);
-        if (!attached) {
-            return;
+        if (attached) {
+            try {
+                windowManager.removeView(root);
+            } catch (Exception ignored) {
+            }
+            attached = false;
         }
-        try {
-            windowManager.removeView(root);
-        } catch (Exception ignored) {
+        if (instance == this) {
+            instance = null;
         }
-        attached = false;
     }
 
     private void build() {

@@ -20,11 +20,11 @@ or copy the APK to the phone and allow installs from unknown sources.
 
 ## First run
 
-1. Open the app. If overlay permission is missing, a short setup screen is shown.
-2. Allow **Display over other apps** — required for both the floating menu and code cards.
-3. Allow **Notifications** (also available from the overlay menu).
-4. Optionally allow **Ignore battery optimizations** so 5-second polling is not throttled.
-5. The app window closes and the main menu appears as a floating overlay in the top-left corner. Select one or more modes there.
+1. Open the app — an intro screen explains what PetitTracker does and why each permission is needed.
+2. Allow **Display over other apps** (required) — used for the floating menu and code cards.
+3. Allow **Notifications**, background activity, and app installs as needed.
+4. If a permission is greyed out or says "Restricted setting", use the **Permission won't turn on?** card: open App info → ⋮ → Allow restricted settings, then try again.
+5. Tap **Start tracker**; the menu appears as a floating overlay in the top-left corner. Select one or more modes there.
 
 ## UI
 
@@ -33,7 +33,7 @@ or copy the APK to the phone and allow installs from unknown sources.
 - Tap `‹` to hide the menu to the small `☰` handle; tap `☰` to reopen it. The handle can also be dragged.
 - The launcher label is **PetitTracker**; the launcher icon is generated from `petittrackericon.svg`.
 - **Accent color** opens a dialog with presets plus a custom hex field.
-- **Codes list** opens the daily Kept/Banned list.
+- **Codes list** opens the daily Kept/Banned list. While the Codes page is open, the menu overlay is hidden completely; it returns when you leave the page.
 - **Codes list** has item filters, newest-first ordering, amount, price/item, total, and timestamps.
 - **Restore** puts a banned code back into rotation; **Ban for today** blocks it until midnight.
 - Code cards show the item name larger, amount, price/item, and total.

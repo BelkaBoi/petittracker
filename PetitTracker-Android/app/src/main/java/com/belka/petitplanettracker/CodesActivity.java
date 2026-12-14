@@ -169,6 +169,7 @@ public final class CodesActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        MenuOverlay.setSuppressedForCodes(true);
         accent = AppSettings.accent(this);
         lastRevision = -1;
         refresh(true);
@@ -179,6 +180,7 @@ public final class CodesActivity extends Activity {
     @Override
     protected void onPause() {
         handler.removeCallbacks(ticker);
+        MenuOverlay.setSuppressedForCodes(false);
         super.onPause();
     }
 

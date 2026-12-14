@@ -1,29 +1,40 @@
 package com.belka.petitplanettracker;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public final class MainActivity extends Activity {
     private static final int BG = 0xFF1E1F22;
     private static final int PANEL = 0xFF2B2D31;
+    private static final int BUTTON = 0xFF3A3D43;
     private static final int FG = 0xFFF2F3F5;
     private static final int MUTED = 0xFFA9ADB5;
+    private static final int REQUEST_NOTIFICATIONS = 21;
 
     private int accent;
-    private boolean contentSet;
+    private Button overlayButton;
+    private Button notificationButton;
+    private Button batteryButton;
+    private Button installButton;
+    private Button startButton;
+    private boolean notificationAsked;
     private boolean launched;
 
     @Override
@@ -32,200 +43,467 @@ public final class MainActivity extends Activity {
         accent = AppSettings.accent(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        setContentView(buildIntro());
+        refreshPermissions();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         UpdateManager.setForegroundActivity(this);
-        if (!Settings.canDrawOverlays(this)) {
-            showOnboarding();
-            return;
-        }
-        if (UpdateManager.installIfReady(this)) {
-            if (!contentSet) {
-                setContentView(buildStatusScreen("Finishing update…"));
-            }
-            return;
-        }
-        launchTracker();
-    }
-
-    private void showOnboarding() {
-        if (!contentSet) {
-            setContentView(buildOnboarding());
-        }
-    }
-
-    private void launchTracker() {
-        if (launched) {
-            return;
-        }
-        launched = true;
-        startTrackerService();
-        finish();
-    }
-
-    private FrameLayout buildOnboarding() {
-        contentSet = true;
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(BG);
-        root.setPadding(dp(24), statusBarHeight(), dp(24), dp(24));
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout.LayoutParams boxParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
-        );
-        root.addView(box, boxParams);
-
-        TextView title = new TextView(this);
-        title.setText("PetitTracker");
-        title.setTextColor(accent);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        box.addView(title);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("The main menu is a floating overlay.");
-        subtitle.setTextColor(FG);
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        subtitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        subtitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        subtitleParams.topMargin = dp(10);
-        box.addView(subtitle, subtitleParams);
-
-        TextView text = new TextView(this);
-        text.setText(
-            "Grant overlay permission to show the movable menu over other apps.\n\n"
-                + "The menu starts in the top-left corner. Drag the grip or title to move it. "
-                + "Tap ‹ to hide it; tap ☰ to reopen it."
-        );
-        text.setTextColor(MUTED);
-        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        text.setGravity(Gravity.CENTER);
-        text.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        textParams.topMargin = dp(18);
-        box.addView(text, textParams);
-
-        Button grant = new Button(this);
-        grant.setText("Grant overlay permission");
-        grant.setAllCaps(false);
-        grant.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        grant.setTextColor(AppSettings.textOn(accent));
-        grant.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        grant.setBackground(rounded(accent, dp(12)));
-        grant.setOnClickListener(v -> openOverlaySettings());
-        LinearLayout.LayoutParams grantParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        grantParams.topMargin = dp(28);
-        box.addView(grant, grantParams);
-
-        Button notifications = new Button(this);
-        notifications.setText("Allow notifications");
-        notifications.setAllCaps(false);
-        notifications.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        notifications.setTextColor(FG);
-        notifications.setBackground(rounded(PANEL, dp(12)));
-        notifications.setOnClickListener(v -> openNotificationSettings());
-        LinearLayout.LayoutParams notificationsParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        notificationsParams.topMargin = dp(10);
-        box.addView(notifications, notificationsParams);
-
-        TextView author = new TextView(this);
-        author.setText(R.string.author_label);
-        author.setTextColor(accent);
-        author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        author.setGravity(Gravity.CENTER);
-        author.setPadding(0, dp(22), 0, 0);
-        author.setOnClickListener(v -> {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.author_url)));
-                startActivity(intent);
-            } catch (Exception ignored) {
-            }
-        });
-        box.addView(author);
-
-        return root;
-    }
-
-    private FrameLayout buildStatusScreen(String message) {
-        contentSet = true;
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(BG);
-        TextView text = new TextView(this);
-        text.setText(message);
-        text.setTextColor(FG);
-        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        text.setGravity(Gravity.CENTER);
-        root.addView(text, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-        return root;
-    }
-
-    private void startTrackerService() {
-        Intent intent = new Intent(this, TrackerService.class);
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForegroundService(intent);
-        } else {
-            startService(intent);
-        }
-    }
-
-    private void openOverlaySettings() {
-        try {
-            Intent intent = new Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:" + getPackageName())
-            );
-            startActivity(intent);
-        } catch (Exception exception) {
-            android.widget.Toast.makeText(
-                this,
-                "Open Settings > Apps > PetitTracker > Display over other apps",
-                android.widget.Toast.LENGTH_LONG
-            ).show();
-        }
-    }
-
-    private void openNotificationSettings() {
-        try {
-            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-            startActivity(intent);
-        } catch (Exception exception) {
-            android.widget.Toast.makeText(
-                this,
-                "Open Settings > Apps > PetitTracker > Notifications",
-                android.widget.Toast.LENGTH_LONG
-            ).show();
-        }
+        UpdateManager.installIfReady(this);
+        refreshPermissions();
     }
 
     @Override
     protected void onPause() {
         UpdateManager.clearForegroundActivity(this);
         super.onPause();
+    }
+
+    private ScrollView buildIntro() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(BG);
+        scroll.setFillViewport(true);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), statusBarHeight() + dp(18), dp(18), dp(30));
+        scroll.addView(box, new ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView title = new TextView(this);
+        title.setText("PetitTracker");
+        title.setTextColor(accent);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        box.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("gameta.gg offers tracker for Petit Planet");
+        subtitle.setTextColor(FG);
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        subtitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        subtitleParams.topMargin = dp(4);
+        box.addView(subtitle, subtitleParams);
+
+        TextView intro = new TextView(this);
+        intro.setText(
+            "PetitTracker watches the public EU offers feed every 5 seconds and shows "
+                + "Star Code cards over your game. It also keeps today's Kept/Banned list "
+                + "and a movable menu overlay. No account or login is needed."
+        );
+        intro.setTextColor(MUTED);
+        intro.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        intro.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        introParams.topMargin = dp(10);
+        introParams.bottomMargin = dp(18);
+        box.addView(intro, introParams);
+
+        TextView permTitle = new TextView(this);
+        permTitle.setText("Permissions");
+        permTitle.setTextColor(FG);
+        permTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        permTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams permTitleParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        permTitleParams.bottomMargin = dp(8);
+        box.addView(permTitle, permTitleParams);
+
+        overlayButton = addPermissionCard(
+            box,
+            "Display over other apps (required)",
+            "Shows the floating menu and the Star Code popups on top of the game and other apps.",
+            "Allow overlay",
+            true,
+            v -> openOverlaySettings()
+        );
+
+        notificationButton = addPermissionCard(
+            box,
+            "Notifications",
+            "Shows the ongoing tracker notification and the code alerts when overlays are not available.",
+            "Allow notifications",
+            false,
+            v -> requestNotifications()
+        );
+
+        batteryButton = addPermissionCard(
+            box,
+            "Background activity (recommended)",
+            "Stops Android from pausing the 5-second poll when you switch to the game.",
+            "Allow background activity",
+            false,
+            v -> openBatterySettings()
+        );
+
+        installButton = addPermissionCard(
+            box,
+            "Install updates (optional)",
+            "Lets PetitTracker install new APK updates downloaded from GitHub Releases.",
+            "Allow app installs",
+            false,
+            v -> openInstallSettings()
+        );
+
+        addRestrictedSettingsCard(box);
+
+        startButton = new Button(this);
+        startButton.setAllCaps(false);
+        startButton.setText("Start tracker");
+        startButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        startButton.setTextColor(AppSettings.textOn(accent));
+        startButton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        startButton.setPadding(dp(12), dp(12), dp(12), dp(12));
+        startButton.setBackground(rounded(accent, dp(14)));
+        startButton.setOnClickListener(v -> onStartClicked());
+        LinearLayout.LayoutParams startParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        startParams.topMargin = dp(18);
+        box.addView(startButton, startParams);
+
+        TextView hint = new TextView(this);
+        hint.setText(
+            "After you start, the menu appears in the top-left corner. Drag its grip or "
+                + "title to move it; tap ‹ to hide it and ☰ to reopen it."
+        );
+        hint.setTextColor(MUTED);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        hint.setGravity(Gravity.CENTER);
+        hint.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        hintParams.topMargin = dp(10);
+        box.addView(hint, hintParams);
+
+        TextView author = new TextView(this);
+        author.setText(R.string.author_label);
+        author.setTextColor(accent);
+        author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        author.setGravity(Gravity.CENTER);
+        author.setPadding(0, dp(20), 0, 0);
+        author.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.author_url))));
+            } catch (Exception ignored) {
+            }
+        });
+        box.addView(author);
+
+        return scroll;
+    }
+
+    private Button addPermissionCard(
+        LinearLayout parent,
+        String titleText,
+        String bodyText,
+        String actionText,
+        boolean primary,
+        android.view.View.OnClickListener onClick
+    ) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(rounded(PANEL, dp(14)));
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        cardParams.bottomMargin = dp(10);
+
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        title.setTextColor(FG);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        card.addView(title);
+
+        TextView body = new TextView(this);
+        body.setText(bodyText);
+        body.setTextColor(MUTED);
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        body.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bodyParams.topMargin = dp(3);
+        card.addView(body, bodyParams);
+
+        Button action = new Button(this);
+        action.setAllCaps(false);
+        action.setText(actionText);
+        action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        action.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        action.setTextColor(primary ? AppSettings.textOn(accent) : FG);
+        action.setBackground(rounded(primary ? accent : BUTTON, dp(10)));
+        action.setPadding(dp(10), dp(6), dp(10), dp(6));
+        action.setOnClickListener(onClick);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        actionParams.topMargin = dp(10);
+        card.addView(action, actionParams);
+
+        parent.addView(card, cardParams);
+        return action;
+    }
+
+    private void addRestrictedSettingsCard(LinearLayout parent) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(rounded(PANEL, dp(14)));
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        cardParams.bottomMargin = dp(4);
+
+        TextView title = new TextView(this);
+        title.setText("Permission won't turn on?");
+        title.setTextColor(accent);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        card.addView(title);
+
+        TextView body = new TextView(this);
+        body.setText(
+            "Android can block permissions for apps installed outside a store and show "
+                + "\"Restricted setting\". If a switch is greyed out:\n\n"
+                + "1. Open Settings → Apps → PetitTracker (or App info).\n"
+                + "2. Tap ⋮ in the top-right corner.\n"
+                + "3. Tap Allow restricted settings (confirm with your screen lock if asked).\n"
+                + "4. Return here and turn the permission on again.\n\n"
+                + "On OnePlus / OxygenOS the path may be: Settings → Apps → App management → "
+                + "PetitTracker → ⋮ → Allow restricted settings."
+        );
+        body.setTextColor(MUTED);
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        body.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bodyParams.topMargin = dp(4);
+        card.addView(body, bodyParams);
+
+        Button appInfo = new Button(this);
+        appInfo.setAllCaps(false);
+        appInfo.setText("Open App info");
+        appInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        appInfo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        appInfo.setTextColor(FG);
+        appInfo.setBackground(rounded(BUTTON, dp(10)));
+        appInfo.setPadding(dp(10), dp(6), dp(10), dp(6));
+        appInfo.setOnClickListener(v -> openAppInfo());
+        LinearLayout.LayoutParams appInfoParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        appInfoParams.topMargin = dp(10);
+        card.addView(appInfo, appInfoParams);
+
+        parent.addView(card, cardParams);
+    }
+
+    private void refreshPermissions() {
+        if (overlayButton == null) {
+            return;
+        }
+        boolean overlay = Settings.canDrawOverlays(this);
+        stylePermissionButton(overlayButton, overlay, "Allow overlay", "Overlay allowed", true);
+
+        boolean notifications = notificationsGranted();
+        stylePermissionButton(
+            notificationButton,
+            notifications,
+            notificationAsked ? "Open notification settings" : "Allow notifications",
+            "Notifications allowed",
+            false
+        );
+
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean battery = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+        stylePermissionButton(
+            batteryButton,
+            battery,
+            "Allow background activity",
+            "Background activity allowed",
+            false
+        );
+
+        boolean installs;
+        try {
+            installs = getPackageManager().canRequestPackageInstalls();
+        } catch (Exception exception) {
+            installs = true;
+        }
+        stylePermissionButton(installButton, installs, "Allow app installs", "App installs allowed", false);
+
+        startButton.setText(overlay ? "Start tracker" : "Allow overlay to start");
+    }
+
+    private void stylePermissionButton(
+        Button button,
+        boolean granted,
+        String grantText,
+        String grantedText,
+        boolean primary
+    ) {
+        if (button == null) {
+            return;
+        }
+        if (granted) {
+            button.setEnabled(false);
+            button.setText(grantedText);
+            button.setTextColor(MUTED);
+            button.setBackground(rounded(BUTTON, dp(10)));
+            button.setAlpha(0.75f);
+        } else {
+            button.setEnabled(true);
+            button.setText(grantText);
+            button.setAlpha(1f);
+            button.setTextColor(primary ? AppSettings.textOn(accent) : FG);
+            button.setBackground(rounded(primary ? accent : BUTTON, dp(10)));
+        }
+    }
+
+    private boolean notificationsGranted() {
+        return Build.VERSION.SDK_INT < 33
+            || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestNotifications() {
+        if (notificationsGranted()) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !notificationAsked) {
+            notificationAsked = true;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+        } else {
+            openNotificationSettings();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        refreshPermissions();
+    }
+
+    private void onStartClicked() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Allow \"Display over other apps\" first", Toast.LENGTH_SHORT).show();
+            openOverlaySettings();
+            return;
+        }
+        if (launched) {
+            return;
+        }
+        launched = true;
+        Intent intent = new Intent(this, TrackerService.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
+        finish();
+    }
+
+    private void openOverlaySettings() {
+        try {
+            startActivity(new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getPackageName())
+            ));
+        } catch (Exception exception) {
+            Toast.makeText(
+                this,
+                "Open Settings > Apps > PetitTracker > Display over other apps",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private void openNotificationSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (Exception exception) {
+            Toast.makeText(
+                this,
+                "Open Settings > Apps > PetitTracker > Notifications",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private void openBatterySettings() {
+        try {
+            startActivity(new Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:" + getPackageName())
+            ));
+        } catch (Exception exception) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) {
+                Toast.makeText(
+                    this,
+                    "Open Settings > Apps > PetitTracker > Battery > Unrestricted",
+                    Toast.LENGTH_LONG
+                ).show();
+            }
+        }
+    }
+
+    private void openInstallSettings() {
+        try {
+            startActivity(new Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + getPackageName())
+            ));
+        } catch (Exception exception) {
+            Toast.makeText(
+                this,
+                "Open Settings > Apps > PetitTracker > Install unknown apps",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private void openAppInfo() {
+        try {
+            startActivity(new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName())
+            ));
+        } catch (Exception exception) {
+            Toast.makeText(
+                this,
+                "Open Settings > Apps > PetitTracker",
+                Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     private GradientDrawable rounded(int color, int radius) {

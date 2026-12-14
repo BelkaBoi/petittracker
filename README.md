@@ -140,7 +140,7 @@ First run:
 3. Optionally allow **Ignore battery optimizations** so Android does not throttle the 5-second polling.
 4. Select modes. The app starts with none selected.
 
-The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The **main menu is a floating, movable overlay** that starts in the top-left corner over other apps, not inside the app window. Drag the grip or title to move it; tap `‹` to hide it to the small `☰` handle and tap `☰` to reopen it. The launcher label is **PetitTracker** and the icon is built from `petittrackericon.svg`. The Activity is only a permission/launch screen. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
+The Android build targets **API 37 / Android 17**, minSdk 26. Polling runs in a foreground service with a **Stop** notification action. The **main menu is a floating, movable overlay** that starts in the top-left corner over other apps, not inside the app window. Drag the grip or title to move it; tap `‹` to hide it to the small `☰` handle and tap `☰` to reopen it. Opening **Codes list** hides the menu overlay completely until the Codes page is closed. The launcher label is **PetitTracker** and the icon is built from `petittrackericon.svg`. The launcher activity is a short intro explaining each permission (with Android restricted-settings steps) and a **Start tracker** button. Without overlay permission, new codes fall back to notifications with **Copy**, **Keep**, and **Sold out**.
 
 State is stored in Android `SharedPreferences` (`tracker_state` and `settings`); there is no cloud sync.
 
