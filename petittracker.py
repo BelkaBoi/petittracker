@@ -1741,6 +1741,11 @@ try {
                 break
             }
         }
+        Get-ChildItem Env: | Where-Object {
+            $_.Name -like '_PYI*' -or $_.Name -like '_MEI*' -or $_.Name -eq 'PYINSTALLER_RESET_ENVIRONMENT'
+        } | ForEach-Object {
+            Remove-Item -LiteralPath ("Env:" + $_.Name) -ErrorAction SilentlyContinue
+        }
         $started = $false
         for ($attempt = 1; $attempt -le 20; $attempt++) {
             try {
@@ -1963,6 +1968,12 @@ def start_update_installer(exe_path, downloaded_path, wait_pid=None, log_path=No
     ]
     if log_path:
         args += ["-LogPath", log_path]
+    env = {}
+    for key, value in os.environ.items():
+        upper = key.upper()
+        if upper.startswith("_PYI") or upper.startswith("_MEI") or upper == "PYINSTALLER_RESET_ENVIRONMENT":
+            continue
+        env[key] = value
     subprocess.Popen(
         args,
         stdin=subprocess.DEVNULL,
@@ -1970,6 +1981,7 @@ def start_update_installer(exe_path, downloaded_path, wait_pid=None, log_path=No
         stderr=subprocess.DEVNULL,
         close_fds=True,
         creationflags=0x08000000,
+        env=env,
     )
     return script_path
 
