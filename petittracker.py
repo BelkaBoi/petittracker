@@ -1,0 +1,1784 @@
+import ctypes
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from datetime import date, datetime
+
+import tkinter as tk
+from tkinter import colorchooser, messagebox
+
+APP_NAME = "PetitTracker"
+APP_AUTHOR = "Belka"
+APP_AUTHOR_URL = "https://belka.eu.org"
+APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
+APP_VERSION = "2.0.1"
+BASE = "https://gameta.gg/petit-planet"
+SERVER = "eu"
+ITEMS = [
+    {"id": 30136, "name": "Meteorite Ore", "short": "Ore"},
+    {"id": 30113, "name": "Dracaena Wood", "short": "Wood"},
+    {"id": 30031, "name": "Tree Sap", "short": "Sap"},
+    {"id": 30115, "name": "Frostpine Wood", "short": "Frost"},
+]
+POLL_SECONDS = 5
+COOLDOWN_SECONDS = 600
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/150.0.0.0 Safari/537.36"
+)
+
+if getattr(sys, "frozen", False):
+    APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
+    RESOURCE_DIR = getattr(sys, "_MEIPASS", APP_DIR)
+else:
+    APP_DIR = os.path.dirname(os.path.abspath(__file__))
+    RESOURCE_DIR = APP_DIR
+
+STATE_PATH = os.path.join(APP_DIR, "seen-planets.json")
+SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
+LOG_PATH = os.path.join(APP_DIR, "petittracker.log")
+UPDATE_CONFIG_PATH = os.path.join(APP_DIR, "update_config.json")
+BUNDLED_SOUND = os.path.join(RESOURCE_DIR, "sound.mp3")
+SOUND_PATH = (
+    BUNDLED_SOUND
+    if os.path.exists(BUNDLED_SOUND)
+    else os.path.join(os.path.expanduser("~"), "Downloads", "sound.mp3")
+)
+FFMPEG = shutil.which("ffmpeg")
+MUTEX_HANDLE = None
+
+BG = "#1e1f22"
+PANEL = "#2b2d31"
+FG = "#f2f3f5"
+MUTED = "#a9adb5"
+DEFAULT_ACCENT = "#f5c542"
+ACCENT = DEFAULT_ACCENT
+DANGER = "#ff8a80"
+DANGER_BG = "#c0392b"
+
+
+def normalize_hex(value, fallback=DEFAULT_ACCENT):
+    text = str(value or "").strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", text):
+        return text.lower()
+    return fallback
+
+
+def mix_hex(color, other, amount):
+    color = normalize_hex(color)
+    other = normalize_hex(other)
+    a = tuple(int(color[index : index + 2], 16) for index in (1, 3, 5))
+    b = tuple(int(other[index : index + 2], 16) for index in (1, 3, 5))
+    mixed = tuple(round(x + (y - x) * amount) for x, y in zip(a, b))
+    return "#{:02x}{:02x}{:02x}".format(*mixed)
+
+
+def accent_active(color):
+    return mix_hex(color, "#ffffff", 0.18)
+
+
+def text_on(color):
+    color = normalize_hex(color)
+    r, g, b = (int(color[index : index + 2], 16) for index in (1, 3, 5))
+    luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+    return "#1e1f22" if luminance > 0.58 else "#ffffff"
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        return {"accent": normalize_hex(data.get("accent"))}
+    except Exception:
+        return {"accent": DEFAULT_ACCENT}
+
+
+def save_settings(settings):
+    try:
+        temp_path = SETTINGS_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump({"accent": normalize_hex(settings.get("accent"))}, f, indent=2)
+        os.replace(temp_path, SETTINGS_PATH)
+    except OSError:
+        pass
+
+
+def log(message):
+    try:
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}\n")
+    except OSError:
+        pass
+
+
+def ensure_sound_wav():
+    if not FFMPEG or not os.path.exists(SOUND_PATH):
+        return None
+    cache_dir = os.path.join(tempfile.gettempdir(), "gigatool")
+    wav_path = os.path.join(cache_dir, "sound-alert.wav")
+    try:
+        if (
+            os.path.exists(wav_path)
+            and os.path.getmtime(wav_path) >= os.path.getmtime(SOUND_PATH)
+        ):
+            return wav_path
+        os.makedirs(cache_dir, exist_ok=True)
+        subprocess.run(
+            [
+                FFMPEG,
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                SOUND_PATH,
+                "-map",
+                "0:a:0",
+                "-c:a",
+                "pcm_s16le",
+                wav_path,
+            ],
+            check=True,
+            timeout=10,
+            creationflags=0x08000000,
+        )
+        return wav_path
+    except Exception as exc:
+        log(f"sound: conversion failed: {exc}")
+        return None
+
+
+def play_sound():
+    if sys.platform != "win32" or not os.path.exists(SOUND_PATH):
+        return
+    wav_path = ensure_sound_wav()
+    if wav_path:
+        try:
+            import winsound
+
+            winsound.PlaySound(wav_path, winsound.SND_FILENAME | winsound.SND_ASYNC)
+            log("sound: wav")
+            return
+        except Exception as exc:
+            log(f"sound: wav {exc}")
+    try:
+        winmm = ctypes.windll.winmm
+        alias = "petittracker_alert"
+        winmm.mciSendStringW(f"close {alias}", None, 0, None)
+        result = winmm.mciSendStringW(
+            f'open "{SOUND_PATH}" type mpegvideo alias {alias}', None, 0, None
+        )
+        if result != 0:
+            log(f"sound: open returned code {result}")
+            return
+        winmm.mciSendStringW(f"set {alias} volume to 1000", None, 0, None)
+        result = winmm.mciSendStringW(f"play {alias}", None, 0, None)
+        if result != 0:
+            log(f"sound: play returned code {result}")
+        else:
+            log("sound: play")
+    except Exception as exc:
+        log(f"sound: {exc}")
+
+
+def acquire_single_instance():
+    global MUTEX_HANDLE
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    handle = kernel32.CreateMutexW(None, False, "PetitTrackerByBelkaMutex")
+    if not handle:
+        return False
+    if kernel32.GetLastError() == 183:
+        return False
+    MUTEX_HANDLE = handle
+    return True
+
+
+def fetch_json(path, timeout=8, bust=False):
+    if bust:
+        separator = "&" if "?" in path else "?"
+        path = f"{path}{separator}_={int(time.time() * 1000)}"
+    return fetch_url_json(BASE + path, timeout)
+
+
+def fetch_url_json(url, timeout=8):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": UA,
+            "Accept": "application/json",
+            "Cache-Control": "no-cache, no-store, max-age=0",
+            "Pragma": "no-cache",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def clean_code(code):
+    return re.sub(r"^[A-Za-z]{2,4}-", "", (code or "").strip())
+
+
+def state_key(code):
+    code = str(code)
+    return code if ":" in code else f"30136:{code}"
+
+
+def split_key(key):
+    key = state_key(key)
+    item_id, _, code = key.partition(":")
+    try:
+        parsed_id = int(item_id)
+    except ValueError:
+        parsed_id = 30136
+    return parsed_id, code
+
+
+def item_by_id(item_id):
+    return next((item for item in ITEMS if item["id"] == item_id), None)
+
+
+def entry_times(entry):
+    return int(entry.get("first_seen") or 0), int(entry.get("last_seen") or 0)
+
+
+def make_history_entry(key, raw=None, fallback_now=None):
+    item_id, bare_code = split_key(key)
+    item = item_by_id(item_id)
+    raw = raw if isinstance(raw, dict) else {}
+    now = time.time() if fallback_now is None else fallback_now
+    first_seen = float(raw.get("first_seen") or raw.get("last_seen") or now)
+    last_seen = float(raw.get("last_seen") or raw.get("first_seen") or now)
+    status_at = float(raw.get("status_at") or raw.get("last_seen") or now)
+    price = raw.get("price")
+    amount = raw.get("amount", raw.get("n"))
+    return {
+        "key": key,
+        "item_id": item_id,
+        "item_name": raw.get("item_name") or (item["name"] if item else f"Item {item_id}"),
+        "planet": raw.get("planet") or "—",
+        "code": raw.get("code") or bare_code,
+        "amount": amount,
+        "price": price,
+        "first_seen": first_seen,
+        "last_seen": last_seen,
+        "status_at": status_at,
+    }
+
+
+def load_state():
+    empty = ({}, set(), {})
+    try:
+        with open(STATE_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+        stored_date = data.get("date")
+        if stored_date and stored_date != date.today().isoformat():
+            return empty
+        now = time.time()
+        shown_raw = data.get("shown")
+        shown = {}
+        if isinstance(shown_raw, dict):
+            shown = {
+                state_key(code): float(ts)
+                for code, ts in shown_raw.items()
+                if now - float(ts) < COOLDOWN_SECONDS
+            }
+        banned_raw = data.get("banned")
+        if banned_raw is None:
+            banned_raw = data.get("blocked") or []
+        banned = {state_key(code) for code in banned_raw}
+        history = {}
+        history_raw = data.get("history")
+        if isinstance(history_raw, dict):
+            for key, raw in history_raw.items():
+                normalized_key = state_key(key)
+                history[normalized_key] = make_history_entry(normalized_key, raw, now)
+        elif isinstance(history_raw, list):
+            for raw in history_raw:
+                if not isinstance(raw, dict):
+                    continue
+                key = raw.get("key")
+                if not key and raw.get("code") is not None:
+                    key = f"{raw.get('item_id', 30136)}:{clean_code(raw.get('code'))}"
+                if key:
+                    normalized_key = state_key(key)
+                    history[normalized_key] = make_history_entry(normalized_key, raw, now)
+        for key in set(shown) | banned:
+            if key not in history:
+                history[key] = make_history_entry(
+                    key, {"first_seen": shown.get(key, now), "status_at": shown.get(key, now)}, now
+                )
+        return shown, banned, history
+    except Exception:
+        return empty
+
+
+def save_state(shown, banned, history):
+    now = time.time()
+    active = {
+        code: ts for code, ts in shown.items() if now - ts < COOLDOWN_SECONDS
+    }
+    clean_history = {}
+    for key, entry in history.items():
+        if isinstance(entry, dict):
+            clean_history[key] = entry
+    temp_path = STATE_PATH + ".tmp"
+    try:
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "date": date.today().isoformat(),
+                    "shown": active,
+                    "banned": sorted(banned),
+                    "blocked": sorted(banned),
+                    "history": clean_history,
+                },
+                f,
+                ensure_ascii=False,
+                indent=2,
+            )
+        os.replace(temp_path, STATE_PATH)
+    except OSError as exc:
+        log(f"state save failed: {exc}")
+
+
+def collect_new(racks, shown, banned, history, now, item):
+    new = []
+    changed = False
+    item_id = item["id"]
+    item_name = item["name"]
+    for rack in racks:
+        planet = (rack.get("planet") or "").strip()
+        code = clean_code(rack.get("code"))
+        if not planet or not code:
+            continue
+        key = f"{item_id}:{code}"
+        amount = rack.get("n")
+        price = rack.get("price")
+        entry = history.get(key)
+        if entry is None:
+            entry = make_history_entry(
+                key,
+                {
+                    "item_name": item_name,
+                    "planet": planet,
+                    "code": code,
+                    "amount": amount,
+                    "price": price,
+                    "first_seen": now,
+                    "last_seen": now,
+                    "status_at": now,
+                },
+                now,
+            )
+            history[key] = entry
+            changed = True
+        else:
+            updates = {
+                "item_name": item_name,
+                "planet": planet,
+                "code": code,
+                "amount": amount,
+                "price": price,
+            }
+            for field, value in updates.items():
+                if value is not None and entry.get(field) != value:
+                    entry[field] = value
+                    changed = True
+            if entry.get("last_seen") != now:
+                entry["last_seen"] = now
+            if not entry.get("status_at"):
+                entry["status_at"] = now
+                changed = True
+        if key in banned:
+            continue
+        if now - shown.get(key, 0) < COOLDOWN_SECONDS:
+            continue
+        shown[key] = now
+        changed = True
+        new.append(
+            {
+                "key": key,
+                "item_id": item_id,
+                "item_name": item_name,
+                "planet": planet,
+                "code": code,
+                "amount": amount,
+                "price": price,
+            }
+        )
+    return new, changed
+
+
+def fetch_racks(item_id):
+    offers = fetch_json(f"/api/trading/offers?server={SERVER}", bust=True)
+    items = offers.get("items", [])
+    entry = next((item for item in items if item.get("id") == item_id), None)
+    if entry is None:
+        return [], None, offers
+    detail = fetch_json(
+        f"/api/trading/offers/item?server={SERVER}&id={item_id}", bust=True
+    )
+    return detail.get("racks", []), entry, offers
+
+
+def site_time(value):
+    try:
+        return datetime.fromisoformat(value).astimezone().strftime("%H:%M:%S")
+    except Exception:
+        return "—"
+
+
+def format_time(ts):
+    try:
+        return datetime.fromtimestamp(float(ts)).strftime("%H:%M:%S")
+    except Exception:
+        return "—"
+
+
+def format_amount_price(entry, include_total=False):
+    amount = entry.get("amount")
+    price = entry.get("price")
+    amount_text = f"Amount: {amount}" if amount is not None else "Amount: —"
+    price_text = f"Price: {price}/item" if price is not None else "Price: —/item"
+    text = f"{amount_text} · {price_text}"
+    if include_total and isinstance(amount, (int, float)) and isinstance(price, (int, float)):
+        total = amount * price
+        if isinstance(total, float) and total.is_integer():
+            total = int(total)
+        text += f" · Total: {total}"
+    return text
+
+
+class Tracker(threading.Thread):
+    def __init__(self, events, item_ids):
+        super().__init__(daemon=True)
+        self.events = events
+        self.stopped = threading.Event()
+        self.item_ids = list(item_ids)
+        self.shown, self.banned, self.history = load_state()
+        self.state_lock = threading.Lock()
+        self.revision = 0
+
+    def run(self):
+        self.save_now()
+        current_day = date.today()
+        while not self.stopped.is_set():
+            started = time.time()
+            if date.today() != current_day:
+                with self.state_lock:
+                    current_day = date.today()
+                    self.shown.clear()
+                    self.banned.clear()
+                    self.history.clear()
+                    self.revision += 1
+                    save_state(self.shown, self.banned, self.history)
+                log("midnight: cooldown, banned list and history cleared")
+            item_ids = list(self.item_ids)
+            selected = [item for item in ITEMS if item["id"] in item_ids]
+            results = []
+            for item in selected:
+                try:
+                    racks, entry, offers = fetch_racks(item["id"])
+                    results.append(
+                        {
+                            "item_id": item["id"],
+                            "item_name": item["name"],
+                            "short": item.get("short", item["name"]),
+                            "entry": entry,
+                            "racks": len(racks),
+                            "total": len(offers.get("items", [])),
+                            "checked": offers.get("checked"),
+                            "_racks": racks,
+                        }
+                    )
+                except Exception as exc:
+                    log(f"poll error ({item['name']}): {exc}")
+                    results.append(
+                        {
+                            "item_id": item["id"],
+                            "item_name": item["name"],
+                            "short": item.get("short", item["name"]),
+                            "error": str(exc),
+                        }
+                    )
+            now = time.time()
+            new = []
+            changed = False
+            with self.state_lock:
+                for result in results:
+                    racks = result.pop("_racks", None)
+                    if racks is None:
+                        continue
+                    fresh, was_changed = collect_new(
+                        racks,
+                        self.shown,
+                        self.banned,
+                        self.history,
+                        now,
+                        {
+                            "id": result["item_id"],
+                            "name": result["item_name"],
+                        },
+                    )
+                    new.extend(fresh)
+                    changed = changed or was_changed
+                for code, ts in list(self.shown.items()):
+                    if now - ts >= COOLDOWN_SECONDS:
+                        del self.shown[code]
+                        changed = True
+                if new or changed:
+                    self.revision += 1
+                    save_state(self.shown, self.banned, self.history)
+                cooldown_count = len(self.shown)
+                banned_count = len(self.banned)
+            if new:
+                log(
+                    "new codes: "
+                    + ", ".join(
+                        f"{r['item_name']} {r['planet']} {r['code']}"
+                        for r in new
+                    )
+                )
+            self.events.put(
+                (
+                    "tick",
+                    {
+                        "time": datetime.now().strftime("%H:%M:%S"),
+                        "mode_ids": [item["id"] for item in selected],
+                        "results": results,
+                        "new": new,
+                        "cooldown": cooldown_count,
+                        "banned": banned_count,
+                    },
+                )
+            )
+            wait = POLL_SECONDS - (time.time() - started)
+            self.stopped.wait(max(1.0, wait))
+
+    def save_now(self):
+        with self.state_lock:
+            save_state(self.shown, self.banned, self.history)
+
+    def keep(self, key):
+        now = time.time()
+        with self.state_lock:
+            self.banned.discard(key)
+            self.shown[key] = now
+            entry = self.history.get(key)
+            if entry:
+                entry["status_at"] = now
+            self.revision += 1
+            save_state(self.shown, self.banned, self.history)
+        log(f"keep: {key}")
+
+    def ban(self, key):
+        now = time.time()
+        with self.state_lock:
+            self.shown.pop(key, None)
+            self.banned.add(key)
+            entry = self.history.get(key)
+            if entry:
+                entry["status_at"] = now
+            self.revision += 1
+            save_state(self.shown, self.banned, self.history)
+        log(f"banned: {key}")
+
+    def codes_snapshot(self):
+        with self.state_lock:
+            result = []
+            for key, entry in self.history.items():
+                copy = dict(entry)
+                copy["key"] = key
+                copy["banned"] = key in self.banned
+                result.append(copy)
+            return result
+
+    def stop(self):
+        self.stopped.set()
+
+
+class Popup:
+    WIDTH = 380
+    HEIGHT = 212
+
+    def __init__(self, app, rack, mode):
+        self.app = app
+        self.rack = rack
+        self.item_name = rack["item_name"]
+        self.key = rack["key"]
+        self.planet = rack["planet"]
+        self.code = rack["code"]
+        self.mode = mode
+        self.win = tk.Toplevel(app.root)
+        self.win.withdraw()
+        self.win.title(f"{self.item_name} · {rack['planet']}")
+        self.win.overrideredirect(True)
+        self.win.configure(bg=PANEL)
+        self.win.attributes("-topmost", True)
+        self.win.protocol("WM_DELETE_WINDOW", self.close_keep)
+
+        title = tk.Frame(self.win, bg=PANEL)
+        title.pack(fill="x", padx=14, pady=(12, 0))
+        self.title_label = tk.Label(
+            title,
+            text=self.item_name,
+            bg=PANEL,
+            fg=ACCENT,
+            font=("Segoe UI", 14, "bold"),
+        )
+        self.title_label.pack(side="left")
+        tk.Label(
+            title,
+            text=rack["planet"],
+            bg=PANEL,
+            fg=FG,
+            font=("Segoe UI", 10),
+        ).pack(side="right")
+
+        code_row = tk.Frame(self.win, bg=PANEL)
+        code_row.pack(fill="x", padx=14, pady=(6, 2))
+        tk.Label(
+            code_row,
+            text=rack["code"],
+            bg=PANEL,
+            fg="#ffffff",
+            font=("Consolas", 24, "bold"),
+        ).pack(side="left")
+
+        meta = tk.Label(
+            self.win,
+            text=format_amount_price(rack),
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+        )
+        meta.pack(anchor="w", padx=14)
+
+        buttons = tk.Frame(self.win, bg=PANEL)
+        buttons.pack(fill="x", padx=14, pady=10)
+        self.copy_button = tk.Button(
+            buttons,
+            text="Copy",
+            bg=ACCENT,
+            fg=text_on(ACCENT),
+            activebackground=accent_active(ACCENT),
+            activeforeground=text_on(ACCENT),
+            relief="flat",
+            font=("Segoe UI", 10, "bold"),
+            padx=16,
+            pady=4,
+            cursor="hand2",
+            command=lambda: self.copy(rack["code"]),
+        )
+        self.copy_button.pack(side="left")
+        tk.Button(
+            buttons,
+            text="Close & Keep",
+            bg=PANEL,
+            fg=FG,
+            activebackground="#3a3d43",
+            activeforeground=FG,
+            relief="flat",
+            font=("Segoe UI", 10),
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            command=self.close_keep,
+        ).pack(side="right")
+
+    def apply_accent(self, color):
+        self.title_label.config(fg=color)
+        self.copy_button.config(
+            bg=color,
+            fg=text_on(color),
+            activebackground=accent_active(color),
+            activeforeground=text_on(color),
+        )
+
+    def copy(self, code):
+        self.win.clipboard_clear()
+        self.win.clipboard_append(code)
+        self.win.update()
+        self.close(copied=True)
+
+    def close_keep(self):
+        self.app.keep_code(self.key)
+        self.close()
+
+    def close(self, copied=False):
+        if self.win.winfo_exists():
+            self.win.destroy()
+        self.app.forget_popup(self, copied)
+
+
+class StatusPanel:
+    WIDTH = 330
+    HEIGHT = 106
+
+    def __init__(self, app, rack):
+        self.app = app
+        self.rack = rack
+        self.item_name = rack["item_name"]
+        self.planet = rack["planet"]
+        self.code = rack["code"]
+        self.key = rack["key"]
+        self.win = tk.Toplevel(app.root)
+        self.win.withdraw()
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost", True)
+        self.win.configure(
+            bg=PANEL, highlightthickness=1, highlightbackground="#3a3d43"
+        )
+
+        self.item_label = tk.Label(
+            self.win,
+            text=self.item_name,
+            bg=PANEL,
+            fg=ACCENT,
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        )
+        self.item_label.pack(fill="x", padx=10, pady=(7, 0))
+        tk.Label(
+            self.win,
+            text=f"{self.planet} · {self.code}",
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 8),
+            anchor="w",
+        ).pack(fill="x", padx=10, pady=(0, 1))
+        tk.Label(
+            self.win,
+            text=format_amount_price(rack),
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 8),
+            anchor="w",
+        ).pack(fill="x", padx=10, pady=(0, 2))
+
+        buttons = tk.Frame(self.win, bg=PANEL)
+        buttons.pack(fill="x", padx=10, pady=(0, 7))
+        tk.Button(
+            buttons,
+            text="Keep",
+            bg=PANEL,
+            fg=FG,
+            activebackground="#3a3d43",
+            activeforeground=FG,
+            relief="flat",
+            font=("Segoe UI", 9),
+            padx=14,
+            pady=2,
+            cursor="hand2",
+            command=self.keep,
+        ).pack(side="left")
+        tk.Button(
+            buttons,
+            text="Sold out",
+            bg=DANGER_BG,
+            fg="#ffffff",
+            activebackground="#e74c3c",
+            activeforeground="#ffffff",
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+            padx=14,
+            pady=2,
+            cursor="hand2",
+            command=self.sold_out,
+        ).pack(side="right")
+
+    def apply_accent(self, color):
+        self.item_label.config(fg=color)
+
+    def keep(self):
+        self.app.keep_code(self.key)
+        self.close()
+
+    def sold_out(self):
+        self.app.ban_code(self.key)
+        self.close()
+
+    def close(self):
+        if self.win.winfo_exists():
+            self.win.destroy()
+        self.app.forget_status_panel(self)
+
+
+class CodesWindow:
+    def __init__(self, app):
+        self.app = app
+        self.tab = "kept"
+        self.filter_id = None
+        self._signature = None
+        self.win = tk.Toplevel(app.root)
+        self.win.title("Codes — current base")
+        self.win.geometry("720x650+70+60")
+        self.win.configure(bg=BG)
+        self.win.protocol("WM_DELETE_WINDOW", self.close)
+
+        header = tk.Frame(self.win, bg=BG)
+        header.pack(fill="x", padx=16, pady=(12, 0))
+        self.title_label = tk.Label(
+            header,
+            text="Codes · current base",
+            bg=BG,
+            fg=ACCENT,
+            font=("Segoe UI", 15, "bold"),
+        )
+        self.title_label.pack(side="left")
+        tk.Button(
+            header,
+            text="Close",
+            bg=PANEL,
+            fg=FG,
+            activebackground="#3a3d43",
+            activeforeground=FG,
+            relief="flat",
+            font=("Segoe UI", 9),
+            padx=12,
+            pady=3,
+            cursor="hand2",
+            command=self.close,
+        ).pack(side="right")
+
+        self.tabs_frame = tk.Frame(self.win, bg=BG)
+        self.tabs_frame.pack(fill="x", padx=16, pady=(10, 0))
+        self.tab_buttons = {}
+        for tab, label in (("kept", "Kept"), ("banned", "Banned")):
+            button = tk.Button(
+                self.tabs_frame,
+                text=label,
+                bg=PANEL,
+                fg=FG,
+                activebackground="#3a3d43",
+                activeforeground=FG,
+                relief="flat",
+                font=("Segoe UI", 10, "bold"),
+                padx=16,
+                pady=4,
+                cursor="hand2",
+                command=lambda value=tab: self.set_tab(value),
+            )
+            button.pack(side="left", padx=(0, 6))
+            self.tab_buttons[tab] = button
+
+        filters = tk.Frame(self.win, bg=BG)
+        filters.pack(fill="x", padx=16, pady=(8, 0))
+        self.filter_buttons = {}
+        filter_options = [(None, "All items")] + [
+            (item["id"], item["name"]) for item in ITEMS
+        ]
+        for item_id, label in filter_options:
+            button = tk.Button(
+                filters,
+                text=label,
+                bg=PANEL,
+                fg=FG,
+                activebackground="#3a3d43",
+                activeforeground=FG,
+                relief="flat",
+                font=("Segoe UI", 8),
+                padx=7,
+                pady=3,
+                cursor="hand2",
+                command=lambda value=item_id: self.set_filter(value),
+            )
+            button.pack(side="left", padx=(0, 4))
+            self.filter_buttons[item_id] = button
+
+        body_wrap = tk.Frame(self.win, bg=BG)
+        body_wrap.pack(fill="both", expand=True, padx=10, pady=(10, 12))
+        self.canvas = tk.Canvas(
+            body_wrap, bg=BG, highlightthickness=0, bd=0
+        )
+        self.scrollbar = tk.Scrollbar(
+            body_wrap, orient="vertical", command=self.canvas.yview
+        )
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+        self.scrollbar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.body = tk.Frame(self.canvas, bg=BG)
+        self.window_id = self.canvas.create_window(
+            (0, 0), window=self.body, anchor="nw"
+        )
+        self.body.bind("<Configure>", self._on_body_configure)
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.refresh(force=True)
+
+    def _on_body_configure(self, event):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def _on_canvas_configure(self, event):
+        self.canvas.itemconfigure(self.window_id, width=event.width)
+
+    def _on_mousewheel(self, event):
+        if self.win.winfo_exists():
+            self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    def set_tab(self, tab):
+        self.tab = tab
+        self.refresh(force=True)
+
+    def set_filter(self, item_id):
+        self.filter_id = item_id
+        self.refresh(force=True)
+
+    def apply_accent(self):
+        self.title_label.config(fg=ACCENT)
+        self.refresh(force=True)
+
+    def refresh(self, force=False):
+        if not self.win.winfo_exists():
+            return
+        snapshot = self.app.tracker.codes_snapshot()
+        signature = tuple(
+            sorted(
+                (
+                    entry["key"],
+                    entry.get("banned"),
+                    entry.get("item_name"),
+                    entry.get("planet"),
+                    entry.get("code"),
+                    entry.get("amount"),
+                    entry.get("price"),
+                    entry.get("status_at"),
+                )
+                for entry in snapshot
+            )
+        )
+        if not force and signature == self._signature:
+            return
+        self._signature = signature
+        kept_count = sum(1 for entry in snapshot if not entry.get("banned"))
+        banned_count = sum(1 for entry in snapshot if entry.get("banned"))
+        for tab, count in (("kept", kept_count), ("banned", banned_count)):
+            button = self.tab_buttons[tab]
+            label = "Kept" if tab == "kept" else "Banned"
+            button.config(
+                text=f"{label} ({count})",
+                bg=ACCENT if self.tab == tab else PANEL,
+                fg=text_on(ACCENT) if self.tab == tab else FG,
+                activebackground=accent_active(ACCENT) if self.tab == tab else "#3a3d43",
+                activeforeground=text_on(ACCENT) if self.tab == tab else FG,
+            )
+        for item_id, button in self.filter_buttons.items():
+            selected = item_id == self.filter_id
+            button.config(
+                bg=ACCENT if selected else PANEL,
+                fg=text_on(ACCENT) if selected else FG,
+                activebackground=accent_active(ACCENT) if selected else "#3a3d43",
+                activeforeground=text_on(ACCENT) if selected else FG,
+            )
+        for child in list(self.body.winfo_children()):
+            child.destroy()
+        wanted_banned = self.tab == "banned"
+        rows = [
+            entry
+            for entry in snapshot
+            if bool(entry.get("banned")) == wanted_banned
+            and (self.filter_id is None or entry.get("item_id") == self.filter_id)
+        ]
+        rows.sort(
+            key=lambda entry: (
+                entry.get("status_at") or 0,
+                entry.get("first_seen") or 0,
+            ),
+            reverse=True,
+        )
+        if not rows:
+            tk.Label(
+                self.body,
+                text="No codes in this list yet today.",
+                bg=BG,
+                fg=MUTED,
+                font=("Segoe UI", 10),
+            ).pack(pady=30)
+        else:
+            for entry in rows:
+                self._build_row(entry)
+        self.canvas.yview_moveto(0)
+
+    def _build_row(self, entry):
+        banned = bool(entry.get("banned"))
+        card = tk.Frame(
+            self.body,
+            bg=PANEL,
+            highlightthickness=1,
+            highlightbackground="#3a3d43",
+        )
+        card.pack(fill="x", padx=6, pady=5)
+
+        top = tk.Frame(card, bg=PANEL)
+        top.pack(fill="x", padx=12, pady=(9, 0))
+        tk.Label(
+            top,
+            text=entry.get("item_name") or "?",
+            bg=PANEL,
+            fg=ACCENT,
+            font=("Segoe UI", 11, "bold"),
+        ).pack(side="left")
+        tk.Label(
+            top,
+            text="Banned" if banned else "Kept",
+            bg=PANEL,
+            fg=DANGER if banned else MUTED,
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side="right")
+
+        tk.Label(
+            card,
+            text=entry.get("planet") or "—",
+            bg=PANEL,
+            fg=FG,
+            font=("Segoe UI", 10),
+            anchor="w",
+        ).pack(fill="x", padx=12, pady=(3, 0))
+        tk.Label(
+            card,
+            text=entry.get("code") or "",
+            bg=PANEL,
+            fg="#ffffff",
+            font=("Consolas", 18, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=12, pady=(0, 2))
+        tk.Label(
+            card,
+            text=format_amount_price(entry, include_total=True),
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+            anchor="w",
+        ).pack(fill="x", padx=12)
+        times = (
+            f"Added {format_time(entry.get('first_seen'))} · "
+            f"Last seen {format_time(entry.get('last_seen'))} · "
+            f"Status {format_time(entry.get('status_at'))}"
+        )
+        tk.Label(
+            card,
+            text=times,
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 8),
+            anchor="w",
+        ).pack(fill="x", padx=12, pady=(0, 6))
+
+        actions = tk.Frame(card, bg=PANEL)
+        actions.pack(fill="x", padx=12, pady=(0, 8))
+        if banned:
+            tk.Button(
+                actions,
+                text="Restore",
+                bg=ACCENT,
+                fg=text_on(ACCENT),
+                activebackground=accent_active(ACCENT),
+                activeforeground=text_on(ACCENT),
+                relief="flat",
+                font=("Segoe UI", 9, "bold"),
+                padx=12,
+                pady=3,
+                cursor="hand2",
+                command=lambda key=entry["key"]: self.app.restore_code(key),
+            ).pack(side="left")
+        else:
+            tk.Button(
+                actions,
+                text="Ban for today",
+                bg=DANGER_BG,
+                fg="#ffffff",
+                activebackground="#e74c3c",
+                activeforeground="#ffffff",
+                relief="flat",
+                font=("Segoe UI", 9, "bold"),
+                padx=12,
+                pady=3,
+                cursor="hand2",
+                command=lambda key=entry["key"]: self.app.ban_code(key),
+            ).pack(side="left")
+
+    def close(self):
+        try:
+            self.canvas.unbind_all("<MouseWheel>")
+        except Exception:
+            pass
+        if self.win.winfo_exists():
+            self.win.destroy()
+        self.app.codes_window = None
+
+
+class App:
+    def __init__(self):
+        global ACCENT
+        ACCENT = load_settings()["accent"]
+        self.root = tk.Tk()
+        self.root.title(f"{APP_NAME} by {APP_AUTHOR} {APP_VERSION}")
+        self.root.configure(bg=BG)
+        self.root.geometry("420x356+40+40")
+        self.root.resizable(False, False)
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.report_callback_exception = self.report_callback_exception
+
+        self.events = queue.Queue()
+        self.popups = []
+        self.pending = []
+        self.status_panels = []
+        self.center_active = False
+        self.selected_items = set()
+        self.mode_buttons = {}
+        self.codes_window = None
+
+        header = tk.Frame(self.root, bg=BG)
+        header.pack(fill="x", padx=16, pady=(12, 0))
+        title_block = tk.Frame(header, bg=BG)
+        title_block.pack(side="left")
+        self.header_title = tk.Label(
+            title_block,
+            text=APP_NAME,
+            bg=BG,
+            fg=ACCENT,
+            font=("Segoe UI", 15, "bold"),
+        )
+        self.header_title.pack(anchor="w")
+        self.author_label = tk.Label(
+            title_block,
+            text=APP_AUTHOR_LABEL,
+            bg=BG,
+            fg=ACCENT,
+            font=("Segoe UI", 8, "underline"),
+            cursor="hand2",
+        )
+        self.author_label.pack(anchor="w")
+        self.author_label.bind("<Button-1>", lambda event: webbrowser.open(APP_AUTHOR_URL))
+        tk.Label(
+            header,
+            text=f"server {SERVER.upper()} · v{APP_VERSION}",
+            bg=BG,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+        ).pack(side="right")
+
+        modes = tk.Frame(self.root, bg=BG)
+        modes.pack(fill="x", padx=16, pady=(8, 0))
+        for index, item in enumerate(ITEMS):
+            if index == 2:
+                modes = tk.Frame(self.root, bg=BG)
+                modes.pack(fill="x", padx=16, pady=(4, 0))
+            button = tk.Button(
+                modes,
+                text=item["name"],
+                bg=PANEL,
+                fg=FG,
+                activebackground="#3a3d43",
+                activeforeground=FG,
+                relief="flat",
+                font=("Segoe UI", 9),
+                padx=8,
+                pady=3,
+                cursor="hand2",
+                command=lambda item_id=item["id"]: self.toggle_mode(item_id),
+            )
+            button.pack(side="left", padx=(0, 6))
+            self.mode_buttons[item["id"]] = button
+        self.update_mode_buttons()
+
+        toolbar = tk.Frame(self.root, bg=BG)
+        toolbar.pack(fill="x", padx=16, pady=(10, 0))
+        self.codes_button = tk.Button(
+            toolbar,
+            text="Codes list",
+            bg=PANEL,
+            fg=ACCENT,
+            activebackground="#3a3d43",
+            activeforeground=ACCENT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+            padx=12,
+            pady=3,
+            cursor="hand2",
+            command=self.open_codes_window,
+        )
+        self.codes_button.pack(side="left")
+        self.accent_button = tk.Button(
+            toolbar,
+            text="Accent color",
+            bg=PANEL,
+            fg=FG,
+            activebackground="#3a3d43",
+            activeforeground=FG,
+            relief="flat",
+            font=("Segoe UI", 9),
+            padx=12,
+            pady=3,
+            cursor="hand2",
+            command=self.choose_accent,
+        )
+        self.accent_button.pack(side="left", padx=(6, 0))
+
+        self.status = tk.Label(
+            self.root,
+            text="No modes selected",
+            bg=BG,
+            fg=FG,
+            font=("Segoe UI", 10),
+            justify="left",
+            anchor="w",
+            wraplength=388,
+        )
+        self.status.pack(fill="x", padx=16, pady=(10, 2))
+
+        self.details = tk.Label(
+            self.root,
+            text="select one or more modes",
+            bg=BG,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+            justify="left",
+            anchor="w",
+            wraplength=388,
+        )
+        self.details.pack(fill="x", padx=16)
+
+        footer = tk.Frame(self.root, bg=BG)
+        footer.pack(fill="x", padx=16, pady=12, side="bottom")
+        tk.Label(
+            footer,
+            text=f"every {POLL_SECONDS} s · cooldown {COOLDOWN_SECONDS // 60} min",
+            bg=BG,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+        ).pack(side="left")
+        tk.Button(
+            footer,
+            text="Close",
+            bg=PANEL,
+            fg=FG,
+            activebackground="#3a3d43",
+            activeforeground=FG,
+            relief="flat",
+            font=("Segoe UI", 9),
+            padx=14,
+            pady=3,
+            cursor="hand2",
+            command=self.close,
+        ).pack(side="right")
+        self.tracker = Tracker(self.events, sorted(self.selected_items))
+        self.tracker.start()
+        self.root.after(100, self.process_events)
+        self.root.after(1500, self.start_update_check)
+
+    def choose_accent(self):
+        global ACCENT
+        _, color = colorchooser.askcolor(color=ACCENT, title="Accent color")
+        if not color:
+            return
+        ACCENT = normalize_hex(color)
+        save_settings({"accent": ACCENT})
+        self.apply_accent()
+
+    def apply_accent(self):
+        self.header_title.config(fg=ACCENT)
+        self.author_label.config(fg=ACCENT)
+        self.codes_button.config(fg=ACCENT, activeforeground=ACCENT)
+        self.update_mode_buttons()
+        for popup in list(self.popups):
+            popup.apply_accent(ACCENT)
+        for panel in list(self.status_panels):
+            panel.apply_accent(ACCENT)
+        if self.codes_window is not None:
+            self.codes_window.apply_accent()
+        log(f"accent: {ACCENT}")
+
+    def update_mode_buttons(self):
+        for item_id, button in self.mode_buttons.items():
+            if item_id in self.selected_items:
+                button.config(
+                    bg=ACCENT,
+                    fg=text_on(ACCENT),
+                    activebackground=accent_active(ACCENT),
+                    activeforeground=text_on(ACCENT),
+                )
+            else:
+                button.config(
+                    bg=PANEL,
+                    fg=FG,
+                    activebackground="#3a3d43",
+                    activeforeground=FG,
+                )
+
+    def toggle_mode(self, item_id):
+        if item_id in self.selected_items:
+            self.selected_items.remove(item_id)
+        else:
+            self.selected_items.add(item_id)
+        self.tracker.item_ids = sorted(self.selected_items)
+        self.update_mode_buttons()
+        if self.selected_items:
+            self.status.config(text="Switching…", fg=MUTED)
+            self.details.config(text="")
+        else:
+            self.status.config(text="No modes selected", fg=MUTED)
+            self.details.config(text="select one or more modes")
+
+    def open_codes_window(self):
+        if self.codes_window is not None and self.codes_window.win.winfo_exists():
+            self.codes_window.win.lift()
+            self.codes_window.win.focus_force()
+            self.codes_window.refresh(force=True)
+            return
+        self.codes_window = CodesWindow(self)
+
+    def process_events(self):
+        try:
+            while True:
+                kind, payload = self.events.get_nowait()
+                if kind == "tick":
+                    self.show_tick(payload)
+                elif kind == "error":
+                    self.status.config(
+                        text=f"Network error: {payload}. Retrying in {POLL_SECONDS} s",
+                        fg=DANGER,
+                    )
+        except queue.Empty:
+            pass
+        if self.root.winfo_exists():
+            self.root.after(100, self.process_events)
+
+    def show_tick(self, payload):
+        if set(payload.get("mode_ids", [])) != set(self.selected_items):
+            return
+        results = payload.get("results", [])
+        if not results:
+            self.status.config(
+                text=f"{payload['time']} · no modes selected", fg=MUTED
+            )
+            self.details.config(
+                text=(
+                    f"cooldown: {payload['cooldown']} · "
+                    f"banned: {payload['banned']}"
+                )
+            )
+        else:
+            parts = []
+            first = None
+            has_entry = False
+            has_error = False
+            for result in results:
+                short = result.get("short") or result.get("item_name", "?")
+                if result.get("error"):
+                    has_error = True
+                    parts.append(f"{short} !")
+                    continue
+                if first is None:
+                    first = result
+                if result.get("entry"):
+                    has_entry = True
+                    parts.append(f"{short} {result['racks']}")
+                else:
+                    parts.append(f"{short} —")
+            if len(results) == 1 and results[0].get("entry") and not results[0].get(
+                "error"
+            ):
+                result = results[0]
+                status_text = (
+                    f"{payload['time']} · {result['short']} · "
+                    f"price {result['entry'].get('price', '—')}/item, "
+                    f"racks: {result['racks']}"
+                )
+            elif len(results) == 1 and not results[0].get("error"):
+                status_text = f"{payload['time']} · {results[0]['short']} · not listed now"
+            else:
+                status_text = f"{payload['time']} · " + " · ".join(
+                    parts or ["no modes"]
+                )
+            color = DANGER if has_error and not has_entry else (FG if has_entry else MUTED)
+            self.status.config(text=status_text, fg=color)
+            if first:
+                self.details.config(
+                    text=(
+                        f"modes: {len(results)} · items: {first.get('total', '—')} · "
+                        f"site: {site_time(first.get('checked'))} · "
+                        f"cooldown: {payload['cooldown']} · banned: {payload['banned']}"
+                    )
+                )
+            else:
+                self.details.config(
+                    text=(
+                        f"modes: {len(results)} · site: — · "
+                        f"cooldown: {payload['cooldown']} · banned: {payload['banned']}"
+                    )
+                )
+        if self.codes_window is not None:
+            self.codes_window.refresh()
+        if payload["new"]:
+            play_sound()
+            for rack in payload["new"]:
+                self.enqueue_popup(rack)
+
+    def enqueue_popup(self, rack):
+        if self.center_active or self.popups:
+            self.pending.append(rack)
+            return
+        self.start_center(rack)
+
+    def start_center(self, rack):
+        self.add_popup(rack, "center")
+        self.center_active = True
+
+    def add_popup(self, rack, mode):
+        popup = Popup(self, rack, mode)
+        self.popups.append(popup)
+        self.layout()
+        log(
+            f"popup shown ({mode}): "
+            f"{rack['item_name']} {rack['planet']} {rack['code']}"
+        )
+
+    def forget_popup(self, popup, copied=False):
+        if popup in self.popups:
+            self.popups.remove(popup)
+        log(f"popup closed: {popup.planet}")
+        if popup.mode == "center":
+            self.center_active = False
+            pending, self.pending = self.pending, []
+            for rack in pending:
+                self.add_popup(rack, "corner")
+        self.layout()
+        if not self.popups and not self.center_active and self.pending:
+            self.start_center(self.pending.pop(0))
+        if copied:
+            self.show_status_panel(popup.rack)
+
+    def layout(self):
+        if not self.popups:
+            return
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        margin = 24
+        gap = 10
+        count = len(self.popups)
+        total = count * Popup.HEIGHT + (count - 1) * gap
+        x = screen_width - Popup.WIDTH - margin
+        y = max(margin, (screen_height - total) // 2)
+        for popup in self.popups:
+            popup.win.geometry(f"{Popup.WIDTH}x{Popup.HEIGHT}+{x}+{y}")
+            popup.win.deiconify()
+            y += Popup.HEIGHT + gap
+
+    def show_status_panel(self, rack):
+        key = rack["key"]
+        for panel in list(self.status_panels):
+            if panel.key == key:
+                panel.close()
+        panel = StatusPanel(self, rack)
+        self.status_panels.append(panel)
+        self.layout_status_panels()
+        log(f"status panel: {rack['item_name']} {rack['planet']} {rack['code']}")
+
+    def forget_status_panel(self, panel):
+        if panel in self.status_panels:
+            self.status_panels.remove(panel)
+        self.layout_status_panels()
+
+    def layout_status_panels(self):
+        if not self.status_panels:
+            return
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        margin = 24
+        bottom = 72
+        gap = 8
+        x = screen_width - StatusPanel.WIDTH - margin
+        y = screen_height - bottom
+        for panel in reversed(self.status_panels):
+            y -= StatusPanel.HEIGHT
+            panel.win.geometry(
+                f"{StatusPanel.WIDTH}x{StatusPanel.HEIGHT}+{x}+{y}"
+            )
+            panel.win.deiconify()
+            y -= gap
+
+    def keep_code(self, key):
+        self.tracker.keep(key)
+        if self.codes_window is not None:
+            self.codes_window.refresh(force=True)
+
+    def ban_code(self, key):
+        self.pending = [rack for rack in self.pending if rack["key"] != key]
+        for popup in list(self.popups):
+            if popup.key == key:
+                popup.close()
+        for panel in list(self.status_panels):
+            if panel.key == key:
+                panel.close()
+        self.tracker.ban(key)
+        if self.codes_window is not None:
+            self.codes_window.refresh(force=True)
+
+    def restore_code(self, key):
+        self.tracker.keep(key)
+        if self.codes_window is not None:
+            self.codes_window.refresh(force=True)
+
+    def report_callback_exception(self, exc, val, tb):
+        log(f"UI error: {val}")
+
+    def start_update_check(self):
+        config = load_update_config()
+        if not config:
+            return
+        threading.Thread(
+            target=self._update_check_worker,
+            args=(config,),
+            daemon=True,
+        ).start()
+
+    def _update_check_worker(self, config):
+        try:
+            release = fetch_url_json(
+                f"https://api.github.com/repos/{config['github_repo']}/releases/latest"
+            )
+            tag = str(release.get("tag_name") or "")
+            if compare_versions(tag, APP_VERSION) <= 0:
+                return
+            asset = find_update_asset(release, config.get("asset_name"))
+            if not asset:
+                return
+            info = {
+                "tag": tag,
+                "version": tag.lstrip("vV"),
+                "url": asset.get("browser_download_url"),
+                "name": asset.get("name") or "PetitTracker.exe",
+                "notes": release.get("body") or "",
+            }
+            if info["url"]:
+                self.root.after(0, lambda: self.prompt_update(info))
+        except Exception as exc:
+            log(f"update check failed: {exc}")
+
+    def prompt_update(self, info):
+        if not self.root.winfo_exists():
+            return
+        if not messagebox.askyesno(
+            "Update available",
+            f"Version {info['version']} is available (current {APP_VERSION}).\n\n"
+            f"{info['notes'][:500]}\n\nDownload and install?",
+            parent=self.root,
+        ):
+            return
+        threading.Thread(
+            target=self._update_download_worker, args=(info,), daemon=True
+        ).start()
+
+    def _update_download_worker(self, info):
+        try:
+            target_dir = tempfile.mkdtemp(prefix="petittracker-update-")
+            target_path = os.path.join(target_dir, os.path.basename(info["name"]))
+            request = urllib.request.Request(info["url"], headers={"User-Agent": UA})
+            with urllib.request.urlopen(request, timeout=120) as response, open(
+                target_path, "wb"
+            ) as output:
+                shutil.copyfileobj(response, output)
+            self.root.after(0, lambda: self.finish_update(target_path))
+        except Exception as exc:
+            message = str(exc)
+            self.root.after(
+                0,
+                lambda: messagebox.showerror(
+                    "Update failed", message, parent=self.root
+                ),
+            )
+
+    def finish_update(self, downloaded):
+        if not getattr(sys, "frozen", False):
+            messagebox.showinfo(
+                "Update downloaded",
+                f"Downloaded to:\n{downloaded}",
+                parent=self.root,
+            )
+            return
+        exe = os.path.abspath(sys.executable)
+        if not exe.lower().endswith(".exe"):
+            messagebox.showinfo("Update downloaded", downloaded, parent=self.root)
+            return
+        script_path = os.path.join(
+            os.path.dirname(downloaded), "petittracker-update.ps1"
+        )
+        downloaded_escaped = downloaded.replace("'", "''")
+        exe_escaped = exe.replace("'", "''")
+        script = (
+            f"$pidToWait = {os.getpid()}\n"
+            f"while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) "
+            f"{{ Start-Sleep -Milliseconds 300 }}\n"
+            f"Copy-Item -LiteralPath '{downloaded_escaped}' "
+            f"-Destination '{exe_escaped}' -Force\n"
+            f"Start-Process -FilePath '{exe_escaped}'\n"
+            f"Remove-Item -LiteralPath $PSCommandPath -Force\n"
+        )
+        try:
+            with open(script_path, "w", encoding="utf-8") as f:
+                f.write(script)
+            subprocess.Popen(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-File",
+                    script_path,
+                ],
+                creationflags=0x08000000,
+            )
+        except Exception as exc:
+            messagebox.showerror("Update failed", str(exc), parent=self.root)
+            return
+        self.close()
+
+    def close(self):
+        self.tracker.stop()
+        self.tracker.save_now()
+        self.root.destroy()
+
+
+def parse_version(value):
+    text = str(value or "").strip().lstrip("vV")
+    parts = []
+    for piece in re.split(r"[.\-+]", text):
+        match = re.match(r"\d+", piece)
+        if match:
+            parts.append(int(match.group()))
+        else:
+            parts.append(0)
+    return tuple(parts) if parts else (0,)
+
+
+def compare_versions(left, right):
+    a = parse_version(left)
+    b = parse_version(right)
+    length = max(len(a), len(b))
+    a += (0,) * (length - len(a))
+    b += (0,) * (length - len(b))
+    return (a > b) - (a < b)
+
+
+def load_update_config():
+    config = {"github_repo": "", "asset_name": "PetitTracker.exe"}
+    if os.path.exists(UPDATE_CONFIG_PATH):
+        try:
+            with open(UPDATE_CONFIG_PATH, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                config.update({k: v for k, v in data.items() if v})
+        except Exception:
+            pass
+    if os.environ.get("PETIT_UPDATE_REPO"):
+        config["github_repo"] = os.environ["PETIT_UPDATE_REPO"]
+    if os.environ.get("PETIT_UPDATE_ASSET"):
+        config["asset_name"] = os.environ["PETIT_UPDATE_ASSET"]
+    if not config.get("github_repo"):
+        return None
+    return config
+
+
+def find_update_asset(release, asset_name):
+    assets = release.get("assets") or []
+    if asset_name:
+        for asset in assets:
+            if asset.get("name") == asset_name:
+                return asset
+    for asset in assets:
+        name = str(asset.get("name") or "").lower()
+        if name.endswith(".exe"):
+            return asset
+    return None
+
+
+def run_once():
+    shown, banned, history = load_state()
+    results = []
+    for item in ITEMS:
+        try:
+            racks, entry, offers = fetch_racks(item["id"])
+        except Exception as exc:
+            results.append(
+                {
+                    "item": item["name"],
+                    "item_id": item["id"],
+                    "error": str(exc),
+                }
+            )
+            continue
+        now = time.time()
+        rows = []
+        for rack in racks:
+            code = clean_code(rack.get("code"))
+            key = f"{item['id']}:{code}"
+            last = shown.get(key, 0)
+            rows.append(
+                {
+                    "planet": (rack.get("planet") or "").strip(),
+                    "code": code,
+                    "amount": rack.get("n"),
+                    "price": rack.get("price"),
+                    "in_cooldown": now - last < COOLDOWN_SECONDS,
+                    "cooldown_left": max(
+                        0, int(COOLDOWN_SECONDS - (now - last))
+                    ),
+                    "banned": key in banned,
+                }
+            )
+        results.append(
+            {
+                "item": item["name"],
+                "item_id": item["id"],
+                "in_offers": entry is not None,
+                "entry": entry,
+                "total_items": len(offers.get("items", [])),
+                "site_checked": offers.get("checked"),
+                "racks": rows,
+            }
+        )
+    print(
+        json.dumps(
+            {
+                "fetched_at": datetime.now().astimezone().strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+                "items": results,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    if "--once" in sys.argv:
+        run_once()
+    elif "--test-sound" in sys.argv:
+        play_sound()
+        time.sleep(7)
+    else:
+        if acquire_single_instance():
+            App().root.mainloop()
+        else:
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                "PetitTracker by Belka is already running.",
+                "PetitTracker by Belka",
+                0x40,
+            )

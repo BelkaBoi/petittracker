@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.spec
+build/
+dist/
+seen-planets.json
+settings.json
+petittracker.log
+meteorite-ore-tracker.log
+PetitTracker-Android/build/
+PetitTracker-Android/keystore/
+PetitTracker-Android/local.properties
+.multitool/
