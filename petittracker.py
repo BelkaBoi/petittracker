@@ -21,7 +21,7 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
 ITEMS = [
@@ -49,6 +49,9 @@ STATE_PATH = os.path.join(APP_DIR, "seen-planets.json")
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
 LOG_PATH = os.path.join(APP_DIR, "petittracker.log")
 UPDATE_CONFIG_PATH = os.path.join(APP_DIR, "update_config.json")
+UPDATE_LOG_PATH = os.path.join(tempfile.gettempdir(), "petittracker-update.log")
+DEFAULT_UPDATE_REPO = "BelkaBoi/petittracker"
+DEFAULT_UPDATE_ASSET = "PetitTracker.exe"
 BUNDLED_SOUND = os.path.join(RESOURCE_DIR, "sound.mp3")
 SOUND_PATH = (
     BUNDLED_SOUND
@@ -194,12 +197,15 @@ def play_sound():
 
 def acquire_single_instance():
     global MUTEX_HANDLE
-    kernel32 = ctypes.windll.kernel32
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
     kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     handle = kernel32.CreateMutexW(None, False, "PetitTrackerByBelkaMutex")
     if not handle:
         return False
-    if kernel32.GetLastError() == 183:
+    if ctypes.get_last_error() == 183:
+        kernel32.CloseHandle(handle)
         return False
     MUTEX_HANDLE = handle
     return True
@@ -1274,6 +1280,10 @@ class App:
             cursor="hand2",
             command=self.close,
         ).pack(side="right")
+        log(
+            f"startup: v{APP_VERSION} "
+            f"frozen={bool(getattr(sys, 'frozen', False))} dir={APP_DIR}"
+        )
         self.tracker = Tracker(self.events, sorted(self.selected_items))
         self.tracker.start()
         self.root.after(100, self.process_events)
@@ -1536,6 +1546,7 @@ class App:
         log(f"UI error: {val}")
 
     def start_update_check(self):
+        cleanup_old_update_dirs()
         config = load_update_config()
         if not config:
             return
@@ -1545,26 +1556,46 @@ class App:
             daemon=True,
         ).start()
 
+    def _call_in_ui(self, callback):
+        try:
+            self.root.after(0, callback)
+        except Exception as exc:
+            log(f"update: ui callback failed: {exc}")
+
     def _update_check_worker(self, config):
         try:
-            release = fetch_url_json(
-                f"https://api.github.com/repos/{config['github_repo']}/releases/latest"
-            )
+            repo = config["github_repo"]
+            log(f"update: checking {repo} (current v{APP_VERSION})")
+            try:
+                release = fetch_url_json(
+                    f"https://api.github.com/repos/{repo}/releases/latest"
+                )
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                release = newest_release_from_list(repo)
+                if not release:
+                    log("update: no published releases found")
+                    return
             tag = str(release.get("tag_name") or "")
             if compare_versions(tag, APP_VERSION) <= 0:
+                log(f"update: up to date (latest tag {tag or '?'})")
                 return
             asset = find_update_asset(release, config.get("asset_name"))
             if not asset:
+                log(f"update: release {tag} has no Windows exe asset")
                 return
             info = {
                 "tag": tag,
                 "version": tag.lstrip("vV"),
                 "url": asset.get("browser_download_url"),
-                "name": asset.get("name") or "PetitTracker.exe",
+                "name": asset.get("name") or DEFAULT_UPDATE_ASSET,
+                "size": asset.get("size"),
                 "notes": release.get("body") or "",
             }
             if info["url"]:
-                self.root.after(0, lambda: self.prompt_update(info))
+                log(f"update: available {tag} ({info['name']})")
+                self._call_in_ui(lambda: self.prompt_update(info))
         except Exception as exc:
             log(f"update check failed: {exc}")
 
@@ -1577,28 +1608,37 @@ class App:
             f"{info['notes'][:500]}\n\nDownload and install?",
             parent=self.root,
         ):
+            log("update: postponed by user")
             return
         threading.Thread(
             target=self._update_download_worker, args=(info,), daemon=True
         ).start()
 
     def _update_download_worker(self, info):
+        target_dir = None
         try:
             target_dir = tempfile.mkdtemp(prefix="petittracker-update-")
-            target_path = os.path.join(target_dir, os.path.basename(info["name"]))
+            target_path = os.path.join(
+                target_dir, safe_update_filename(info.get("name"))
+            )
+            log(f"update: downloading {info.get('url')}")
             request = urllib.request.Request(info["url"], headers={"User-Agent": UA})
             with urllib.request.urlopen(request, timeout=120) as response, open(
                 target_path, "wb"
             ) as output:
                 shutil.copyfileobj(response, output)
-            self.root.after(0, lambda: self.finish_update(target_path))
+            size = verify_downloaded_exe(target_path, info.get("size"))
+            log(f"update: downloaded {size} bytes to {target_path}")
+            self._call_in_ui(lambda path=target_path: self.finish_update(path))
         except Exception as exc:
+            log(f"update download failed: {exc}")
+            if target_dir:
+                shutil.rmtree(target_dir, ignore_errors=True)
             message = str(exc)
-            self.root.after(
-                0,
-                lambda: messagebox.showerror(
-                    "Update failed", message, parent=self.root
-                ),
+            self._call_in_ui(
+                lambda text=message: messagebox.showerror(
+                    "Update failed", text, parent=self.root
+                )
             )
 
     def finish_update(self, downloaded):
@@ -1613,37 +1653,13 @@ class App:
         if not exe.lower().endswith(".exe"):
             messagebox.showinfo("Update downloaded", downloaded, parent=self.root)
             return
-        script_path = os.path.join(
-            os.path.dirname(downloaded), "petittracker-update.ps1"
-        )
-        downloaded_escaped = downloaded.replace("'", "''")
-        exe_escaped = exe.replace("'", "''")
-        script = (
-            f"$pidToWait = {os.getpid()}\n"
-            f"while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) "
-            f"{{ Start-Sleep -Milliseconds 300 }}\n"
-            f"Copy-Item -LiteralPath '{downloaded_escaped}' "
-            f"-Destination '{exe_escaped}' -Force\n"
-            f"Start-Process -FilePath '{exe_escaped}'\n"
-            f"Remove-Item -LiteralPath $PSCommandPath -Force\n"
-        )
         try:
-            with open(script_path, "w", encoding="utf-8") as f:
-                f.write(script)
-            subprocess.Popen(
-                [
-                    "powershell",
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-WindowStyle",
-                    "Hidden",
-                    "-File",
-                    script_path,
-                ],
-                creationflags=0x08000000,
+            script_path = start_update_installer(
+                exe, downloaded, log_path=UPDATE_LOG_PATH
             )
+            log(f"update: started updater {script_path} for {exe}")
         except Exception as exc:
+            log(f"update: updater launch failed: {exc}")
             messagebox.showerror("Update failed", str(exc), parent=self.root)
             return
         self.close()
@@ -1654,16 +1670,90 @@ class App:
         self.root.destroy()
 
 
+UPDATE_SCRIPT = r"""param(
+    [Parameter(Mandatory = $true)][int]$WaitPid,
+    [Parameter(Mandatory = $true)][string]$Source,
+    [Parameter(Mandatory = $true)][string]$Destination,
+    [string]$LogPath = '',
+    [switch]$NoRestart
+)
+$ErrorActionPreference = 'Stop'
+function Write-UpdateLog([string]$Message) {
+    if ($LogPath) {
+        try {
+            Add-Content -LiteralPath $LogPath -Value ("{0} updater: {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) -Encoding UTF8
+        } catch { }
+    }
+}
+$scriptPath = $PSCommandPath
+$scriptDir = Split-Path -Parent $scriptPath
+$sourceDir = Split-Path -Parent $Source
+$staged = "$Destination.new"
+$exitCode = 0
+try {
+    $deadline = (Get-Date).AddSeconds(120)
+    $exeName = [System.IO.Path]::GetFileNameWithoutExtension($Destination)
+    while ($true) {
+        $running = $false
+        if (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue) { $running = $true }
+        if ($exeName -and (Get-Process -Name $exeName -ErrorAction SilentlyContinue)) { $running = $true }
+        if (-not $running) { break }
+        if ((Get-Date) -gt $deadline) {
+            Write-UpdateLog "timeout waiting for process $WaitPid"
+            break
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    $replaced = $false
+    $lastError = ''
+    for ($attempt = 1; $attempt -le 120; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $Source -Destination $staged -Force
+            [System.IO.File]::Copy($staged, $Destination, $true)
+            $replaced = $true
+            break
+        } catch {
+            $lastError = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    if (-not $replaced) {
+        Write-UpdateLog ("replace failed: " + $lastError)
+        $exitCode = 1
+    } else {
+        Write-UpdateLog "replaced $Destination"
+    }
+} catch {
+    Write-UpdateLog ("update failed: " + $_.Exception.Message)
+    $exitCode = 1
+} finally {
+    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue
+    if (-not $NoRestart) {
+        try {
+            Start-Process -FilePath $Destination -WorkingDirectory (Split-Path -Parent $Destination)
+            Write-UpdateLog "restarted $Destination"
+        } catch {
+            Write-UpdateLog ("restart failed: " + $_.Exception.Message)
+            $exitCode = 1
+        }
+    }
+}
+Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue
+if ($scriptDir -and ($scriptDir -ne $sourceDir)) {
+    Remove-Item -LiteralPath $sourceDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+Remove-Item -LiteralPath $scriptDir -Recurse -Force -ErrorAction SilentlyContinue
+exit $exitCode
+"""
+
+
 def parse_version(value):
-    text = str(value or "").strip().lstrip("vV")
-    parts = []
-    for piece in re.split(r"[.\-+]", text):
-        match = re.match(r"\d+", piece)
-        if match:
-            parts.append(int(match.group()))
-        else:
-            parts.append(0)
-    return tuple(parts) if parts else (0,)
+    text = str(value or "").strip()
+    match = re.search(r"\d+(?:\.\d+)*", text)
+    if not match:
+        return (0,)
+    return tuple(int(piece) for piece in match.group().split("."))
 
 
 def compare_versions(left, right):
@@ -1675,36 +1765,190 @@ def compare_versions(left, right):
     return (a > b) - (a < b)
 
 
+def normalize_repo(value):
+    text = str(value or "").strip()
+    text = re.sub(r"^(?:https?://)?(?:www\.)?github\.com/", "", text, flags=re.I)
+    text = text.strip("/")
+    if text.lower().endswith(".git"):
+        text = text[:-4]
+    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", text):
+        return text
+    return ""
+
+
 def load_update_config():
-    config = {"github_repo": "BelkaBoi/petittracker", "asset_name": "PetitTracker.exe"}
+    config = {
+        "github_repo": DEFAULT_UPDATE_REPO,
+        "asset_name": DEFAULT_UPDATE_ASSET,
+    }
     if os.path.exists(UPDATE_CONFIG_PATH):
         try:
             with open(UPDATE_CONFIG_PATH, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
-                config.update({k: v for k, v in data.items() if v})
-        except Exception:
-            pass
-    if os.environ.get("PETIT_UPDATE_REPO"):
-        config["github_repo"] = os.environ["PETIT_UPDATE_REPO"]
-    if os.environ.get("PETIT_UPDATE_ASSET"):
-        config["asset_name"] = os.environ["PETIT_UPDATE_ASSET"]
-    if not config.get("github_repo"):
-        return None
+                for key in ("github_repo", "asset_name"):
+                    value = data.get(key)
+                    if isinstance(value, str) and value.strip():
+                        config[key] = value.strip()
+        except Exception as exc:
+            log(f"update: ignored invalid config: {exc}")
+    repo_override = os.environ.get("PETIT_UPDATE_REPO")
+    if repo_override and repo_override.strip():
+        config["github_repo"] = repo_override.strip()
+    asset_override = os.environ.get("PETIT_UPDATE_ASSET")
+    if asset_override and asset_override.strip():
+        config["asset_name"] = asset_override.strip()
+    repo = normalize_repo(config.get("github_repo"))
+    if not repo:
+        log(
+            f"update: invalid repo {config.get('github_repo')!r}, "
+            f"using {DEFAULT_UPDATE_REPO}"
+        )
+        repo = DEFAULT_UPDATE_REPO
+    config["github_repo"] = repo
+    asset_name = os.path.basename(str(config.get("asset_name") or "").strip())
+    config["asset_name"] = asset_name or DEFAULT_UPDATE_ASSET
     return config
 
 
 def find_update_asset(release, asset_name):
-    assets = release.get("assets") or []
-    if asset_name:
-        for asset in assets:
-            if asset.get("name") == asset_name:
-                return asset
+    assets = release.get("assets") if isinstance(release, dict) else None
+    if not isinstance(assets, list):
+        return None
+    usable = []
     for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name") or "")
+        if not name or not asset.get("browser_download_url"):
+            continue
+        size = asset.get("size")
+        if isinstance(size, (int, float)) and size <= 0:
+            continue
+        usable.append(asset)
+    if asset_name:
+        wanted = str(asset_name).lower()
+        for asset in usable:
+            if str(asset.get("name") or "").lower() == wanted:
+                return asset
+    fallback = None
+    for asset in usable:
         name = str(asset.get("name") or "").lower()
-        if name.endswith(".exe"):
+        if not name.endswith(".exe"):
+            continue
+        if "petittracker" in name and "setup" not in name and "installer" not in name:
             return asset
-    return None
+        if fallback is None:
+            fallback = asset
+    return fallback
+
+
+def safe_update_filename(name):
+    base = os.path.basename(str(name or "").strip())
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", base)
+    if not base.lower().endswith(".exe") or base.startswith("."):
+        return DEFAULT_UPDATE_ASSET
+    return base
+
+
+def verify_downloaded_exe(path, expected_size=None):
+    size = os.path.getsize(path)
+    if size <= 0:
+        raise ValueError("downloaded update file is empty")
+    if (
+        isinstance(expected_size, (int, float))
+        and expected_size > 0
+        and size != int(expected_size)
+    ):
+        raise ValueError(
+            f"downloaded update size {size} does not match release asset size "
+            f"{int(expected_size)}"
+        )
+    with open(path, "rb") as f:
+        header = f.read(2)
+    if header != b"MZ":
+        raise ValueError("downloaded update is not a Windows executable")
+    return size
+
+
+def newest_release_from_list(repo):
+    releases = fetch_url_json(
+        f"https://api.github.com/repos/{repo}/releases?per_page=20"
+    )
+    if not isinstance(releases, list):
+        return None
+    best = None
+    best_version = None
+    for release in releases:
+        if not isinstance(release, dict) or release.get("draft"):
+            continue
+        version = parse_version(release.get("tag_name"))
+        if best_version is None or version > best_version:
+            best = release
+            best_version = version
+    return best
+
+
+def cleanup_old_update_dirs(max_age_seconds=86400):
+    try:
+        temp_root = tempfile.gettempdir()
+        now = time.time()
+        names = os.listdir(temp_root)
+    except OSError:
+        return
+    for entry in names:
+        if not entry.startswith("petittracker-update-"):
+            continue
+        path = os.path.join(temp_root, entry)
+        try:
+            if os.path.isdir(path) and now - os.path.getmtime(path) > max_age_seconds:
+                shutil.rmtree(path, ignore_errors=True)
+        except OSError:
+            pass
+
+
+def start_update_installer(exe_path, downloaded_path, wait_pid=None, log_path=None):
+    script_dir = os.path.dirname(downloaded_path)
+    script_path = os.path.join(script_dir, "petittracker-update.ps1")
+    with open(script_path, "w", encoding="utf-8") as f:
+        f.write(UPDATE_SCRIPT)
+    powershell = os.path.join(
+        os.environ.get("SystemRoot", r"C:\Windows"),
+        "System32",
+        "WindowsPowerShell",
+        "v1.0",
+        "powershell.exe",
+    )
+    if not os.path.exists(powershell):
+        powershell = "powershell"
+    pid = os.getpid() if wait_pid is None else wait_pid
+    args = [
+        powershell,
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-WindowStyle",
+        "Hidden",
+        "-File",
+        script_path,
+        "-WaitPid",
+        str(int(pid)),
+        "-Source",
+        downloaded_path,
+        "-Destination",
+        exe_path,
+    ]
+    if log_path:
+        args += ["-LogPath", log_path]
+    subprocess.Popen(
+        args,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+        creationflags=0x08000000,
+    )
+    return script_path
 
 
 def run_once():

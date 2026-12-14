@@ -68,12 +68,20 @@ OTA uses GitHub Releases from `BelkaBoi/petittracker`.
 
 ### Publish a release
 
-Create a public GitHub release with a tag higher than the current version, for example `v2.0.1`, and attach:
+Create a public GitHub release with a tag higher than the current version, for example `v2.0.2`, and attach:
 
 - `PetitTracker.exe`
 - `PetitTracker.apk`
 
-The Windows exe checks `https://api.github.com/repos/BelkaBoi/petittracker/releases/latest` even when downloaded without `update_config.json`. The Android app performs the same check. Each app compares the latest tag with its local version, downloads the matching asset, and asks to install it. Android uses `DownloadManager` and opens the system installer; the user must allow installs from this app. Windows starts a small PowerShell updater that waits for the tracker to exit, replaces the exe, and restarts it. Put the exe in a writable folder for this to work.
+The Windows exe checks `https://api.github.com/repos/BelkaBoi/petittracker/releases/latest` even when downloaded without `update_config.json`. The Android app performs the same check. Each app compares the latest tag with its local version, downloads the matching asset, and asks to install it. Android uses `DownloadManager` and opens the system installer; the user must allow installs from this app.
+
+Windows OTA details:
+
+- `update_config.json` is optional; `github_repo` accepts `owner/repo` or a GitHub URL. Invalid values fall back to the embedded default. `PETIT_UPDATE_REPO` and `PETIT_UPDATE_ASSET` environment variables override the config.
+- The downloaded file is checked against the release asset size and the `MZ` header before install.
+- A PowerShell updater waits for the old process (including the PyInstaller bootloader) to exit, retries replacing the exe for up to 60 s, restarts it, and removes temp files. If replacement fails, the old exe is restarted so the app is not lost.
+- Progress and failures are written to `petittracker.log` and `%TEMP%\petittracker-update.log`.
+- Put the exe in a writable folder for this to work. Updates from `Program Files` need elevation and will fail (the app restarts the old version).
 
 ### Versioning and signing
 

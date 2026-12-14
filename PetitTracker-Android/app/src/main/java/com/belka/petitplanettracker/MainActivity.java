@@ -78,7 +78,6 @@ public final class MainActivity extends Activity {
             startTrackerService();
         }
         handler.post(ticker);
-        UpdateManager.check(this);
     }
 
     private FrameLayout buildUi() {
@@ -624,13 +623,23 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        UpdateManager.installIfReady(this);
+        UpdateManager.setForegroundActivity(this);
+        boolean handled = UpdateManager.installIfReady(this);
+        if (!handled) {
+            UpdateManager.check(this);
+        }
         if (!TrackerService.isRunning && !TrackerService.selectedIds.isEmpty()) {
             startTrackerService();
         }
         refreshModes();
         refreshStatus();
         refreshPermissions();
+    }
+
+    @Override
+    protected void onPause() {
+        UpdateManager.clearForegroundActivity(this);
+        super.onPause();
     }
 
     @Override
