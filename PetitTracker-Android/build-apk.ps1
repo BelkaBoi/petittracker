@@ -48,8 +48,8 @@ $keystoreDir = Join-Path $project 'keystore'
 New-Item -ItemType Directory -Force -Path $keystoreDir | Out-Null
 $keystore = Join-Path $keystoreDir 'petittracker.jks'
 $outApk = Join-Path $dist 'PetitTracker.apk'
-$versionCode = 9
-$versionName = '2.0.7'
+$versionCode = 10
+$versionName = '2.0.8'
 
 & $aapt2 compile --dir $res -o $resZip
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
