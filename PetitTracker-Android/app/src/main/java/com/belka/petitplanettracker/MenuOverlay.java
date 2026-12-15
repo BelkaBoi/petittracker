@@ -60,7 +60,6 @@ final class MenuOverlay {
     private TextView serverLabel;
     private Button hideButton;
     private Button codesButton;
-    private Button accentButton;
     private Button overlayButton;
     private Button notificationButton;
     private Button batteryButton;
@@ -353,15 +352,6 @@ final class MenuOverlay {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             1f
         ));
-        accentButton = actionButton("Accent color", PANEL, FG);
-        accentButton.setOnClickListener(v -> openAccent());
-        LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(
-            0,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            1f
-        );
-        accentParams.leftMargin = dp(6);
-        toolbar.addView(accentButton, accentParams);
         content.addView(toolbar);
 
         statusView = new TextView(context);
@@ -650,16 +640,6 @@ final class MenuOverlay {
             context.startActivity(intent);
         } catch (Exception exception) {
             toast("Could not open codes list");
-        }
-    }
-
-    private void openAccent() {
-        try {
-            Intent intent = new Intent(context, AccentActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
-        } catch (Exception exception) {
-            toast("Could not open accent picker");
         }
     }
 

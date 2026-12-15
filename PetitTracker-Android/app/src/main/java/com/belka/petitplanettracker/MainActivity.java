@@ -36,6 +36,7 @@ public final class MainActivity extends Activity {
     private Button installButton;
     private Button startButton;
     private Button serverButton;
+    private Button accentButton;
     private boolean notificationAsked;
     private boolean launched;
     private boolean launchCheckDone;
@@ -59,8 +60,14 @@ public final class MainActivity extends Activity {
             UpdateManager.checkNow(this);
         }
         UpdateManager.installIfReady(this);
+        int currentAccent = AppSettings.accent(this);
+        if (currentAccent != accent) {
+            accent = currentAccent;
+            setContentView(buildIntro());
+        }
         refreshPermissions();
         refreshServerButton();
+        refreshAccentButton();
     }
 
     @Override
@@ -128,9 +135,23 @@ public final class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        serverParams.bottomMargin = dp(18);
+        serverParams.bottomMargin = dp(8);
         box.addView(serverButton, serverParams);
         refreshServerButton();
+
+        accentButton = new Button(this);
+        accentButton.setAllCaps(false);
+        accentButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        accentButton.setTypeface(Fonts.sans(this, Typeface.BOLD));
+        accentButton.setPadding(dp(14), dp(11), dp(14), dp(11));
+        accentButton.setOnClickListener(v -> openAccentPicker());
+        LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        accentParams.bottomMargin = dp(18);
+        box.addView(accentButton, accentParams);
+        refreshAccentButton();
 
         TextView permTitle = new TextView(this);
         permTitle.setText("Permissions");
@@ -420,6 +441,27 @@ public final class MainActivity extends Activity {
             })
             .setNegativeButton("Cancel", null)
             .show();
+    }
+
+    private void refreshAccentButton() {
+        if (accentButton == null) {
+            return;
+        }
+        accentButton.setText("Accent color: " + AppSettings.hex(accent));
+        accentButton.setTextColor(accent);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PANEL);
+        background.setCornerRadius(dp(12));
+        background.setStroke(dp(1), 0xFF3A3D43);
+        accentButton.setBackground(background);
+    }
+
+    private void openAccentPicker() {
+        try {
+            startActivity(new Intent(this, AccentActivity.class));
+        } catch (Exception exception) {
+            Toast.makeText(this, "Could not open accent picker", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void refreshPermissions() {

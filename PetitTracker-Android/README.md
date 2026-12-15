@@ -8,7 +8,7 @@ Android 17 port of PetitTracker — a gameta.gg offers tracker. Polls the public
 
 Download: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
 
-Local build output: `dist/PetitTracker.apk` — version 2.1.0, versionCode 12, target SDK 37. `dist/` is ignored by git.
+Local build output: `dist/PetitTracker.apk` — version 2.1.1, versionCode 13, target SDK 37. `dist/` is ignored by git.
 
 Debug-signed for sideloading. Install with:
 
@@ -34,7 +34,7 @@ or copy the APK to the phone and allow installs from unknown sources.
 - Tap `‹` to hide the menu to the small `☰` handle; tap `☰` to reopen it. The handle can also be dragged.
 - Alert cards and Keep/Sold out status cards are smaller by default; each is draggable by its grip/header and resizable with its own `◢` corner.
 - The launcher label is **PetitTracker**; the launcher icon is generated from `petittrackericon.svg`.
-- **Accent color** opens a dialog with presets plus a custom hex field.
+- **Accent color** button on the app's intro screen opens a dialog with presets plus a custom hex field (the overlay menu no longer has accent settings).
 - All UI text uses the bundled **Plus Jakarta Sans** typeface (`assets/fonts/PlusJakartaSans-Variable.ttf`, applied via `Fonts.java`).
 - **Codes list** opens the daily Kept/Banned list. While the Codes page is open, the menu overlay is hidden completely; it returns when you leave the page.
 - **Codes list** has item filters, newest-first ordering, amount, price/item, total, and timestamps.
