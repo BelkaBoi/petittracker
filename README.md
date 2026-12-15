@@ -21,7 +21,7 @@
   <p align="center">
     A gameta.gg offers tracker for Petit Planet on Windows, Android and Linux.
     <br />
-    Watches the public EU, Asia or US trading offers feed, alerts you with Star Code cards, and keeps a daily Kept/Banned list.
+    Watches the public EU, Asia, US or TW, HK, MO trading offers feed, alerts you with Star Code cards, and keeps a daily Kept/Banned list.
     <br />
     <br />
     <a href="#getting-started"><strong>Explore the docs »</strong></a>
@@ -72,7 +72,7 @@
 
 [![PetitTracker product video preview][video-preview]][video-url]
 
-PetitTracker is a read-only client for the public **gameta.gg Petit Planet trading offers API**. It polls the EU, Asia or US offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of codes you kept or marked as sold out. It does not sign in, does not use a game account, and does not read or inject into the game client.
+PetitTracker is a read-only client for the public **gameta.gg Petit Planet trading offers API**. It polls the EU, Asia, US or TW, HK, MO offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of codes you kept or marked as sold out. It does not sign in, does not use a game account, and does not read or inject into the game client.
 
 Here's why it exists:
 * You want new Star Codes without refreshing gameta.gg by hand.
@@ -151,7 +151,7 @@ Watch the product video on YouTube: [https://www.youtube.com/watch?v=qpUVroPedQk
 
 **Android**
 * The main menu is a floating overlay that starts in the top-left corner. Drag its grip (`⠿`) or title to move it, drag the `◢` corner to resize it, or tap outside to collapse it to the `☰` handle. Tap `‹` to hide it and `☰` to reopen it.
-* Pick the **server** (EU / Asia / US) in the menu before selecting modes; the current server is shown in the header (`server EU`). Switching the server resets the current day's Kept/Banned history.
+* Pick the **server** (EU / Asia / US / TW, HK, MO) in the menu before selecting modes; the current server is shown in the header (`server EU`). Switching the server resets the current day's Kept/Banned history.
 * Select one or more tracked items in the menu. New racks show up as compact popups that are draggable by their header and resizable with their `◢` corner; text scales with the popup width.
 * **Copy** copies the bare Star Code (no toast) and shows a Keep / Sold out card.
 * **Close & Keep** closes a code card and keeps the normal 10-minute cooldown. **Keep** removes a ban and resets the cooldown. **Sold out** bans a code until the next local midnight reset.
@@ -160,7 +160,7 @@ Watch the product video on YouTube: [https://www.youtube.com/watch?v=qpUVroPedQk
 * Permission buttons disappear from the menu once the related permission is already granted.
 
 **Windows / Linux**
-* Run the app, select a server (EU / Asia / US) and modes, and use the same Copy / Keep / Sold out flow. Switching the server resets the current day's Kept/Banned history.
+* Run the app, select a server (EU / Asia / US / TW, HK, MO) and modes, and use the same Copy / Keep / Sold out flow. Switching the server resets the current day's Kept/Banned history.
 * Alerts appear from the right edge of the screen; the **Codes list** window shows Kept and Banned tabs with filters.
 * Accent color is configurable in both desktop apps.
 * CLI flags (desktop): `--once` prints current tracked racks as JSON; `--test-sound` plays the alert sound.
@@ -180,7 +180,7 @@ Base URL: `https://gameta.gg/petit-planet`
 
 For each selected item it makes two GET requests:
 
-1. **Offers list:** `GET /api/trading/offers?server=eu` (or `server=asia`, `server=us`)
+1. **Offers list:** `GET /api/trading/offers?server=eu` (or `server=asia`, `server=us`, `server=cht` for TW, HK, MO)
    Returns `checked` (last site rescan) and `items` with `id`, `price`, `n`.
 2. **Item detail** (only if the item is listed): `GET /api/trading/offers/item?server=eu&id=<itemId>` (same server value)
    Returns `racks` entries:
@@ -194,7 +194,7 @@ For each selected item it makes two GET requests:
    }
    ```
 
-* `code` is the Star Code; the leading 2–4 letter server prefix (`EUR-`, `ASIA-`, `USA-`) is removed before storing/copying.
+* `code` is the Star Code; the leading 2–4 letter server prefix (for example `EUR-`) is removed before storing/copying.
 * `planet` is the seller/planet name; `price` is per item; `n` is the amount on the rack; cards show amount, `price/item`, and total (`n × price`).
 * Requests use an 8-second timeout, `no-cache` headers, and a cache-busting `_=<milliseconds>` parameter.
 * Each rack is keyed as `itemId:code`. A shown/copied/kept code has a 10-minute cooldown; banned codes are hidden until the next local midnight, which also clears the daily history.
@@ -245,7 +245,7 @@ All apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and c
 * **Windows:** checks the latest release for `PetitTracker.exe`, verifies size and the `MZ` header, then a PowerShell updater waits for the old process and replaces/restarts the EXE. Put the EXE in a writable folder. `update_config.json` and `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` can override the repo/asset.
 * **Linux:** checks for `petittracker-linux.tar.gz`, verifies size and gzip header, saves it to `~/Downloads/petittracker-linux.tar.gz`, and shows the path. Extract over this folder to update; there is no self-replacing binary.
 
-Publish a release with a higher tag (for example `v2.0.8`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
+Publish a release with a higher tag (for example `v2.0.9`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -301,7 +301,7 @@ PetitTracker-Android/            Android app (Java, API 37)
 - [x] Linux Tkinter port
 - [x] Android intro/permission explanations and in-app restricted-settings tutorial
 - [x] Periodic and launch-time OTA checks
-- [x] Server selection (EU / Asia / US) on all platforms
+- [x] Server selection (EU / Asia / US / TW, HK, MO) on all platforms
 - [x] Plus Jakarta Sans UI font on Windows, Android and Linux
 - [ ] More physical-device testing on Android 17
 

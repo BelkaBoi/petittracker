@@ -22,8 +22,8 @@ final class AppSettings {
             .apply();
     }
 
-    static final String[] SERVER_IDS = {"eu", "asia", "us"};
-    static final String[] SERVER_LABELS = {"EU", "Asia", "US"};
+    static final String[] SERVER_IDS = {"eu", "asia", "us", "cht"};
+    static final String[] SERVER_LABELS = {"EU", "Asia", "US", "TW, HK, MO"};
 
     static String server(Context context) {
         String value = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -34,6 +34,16 @@ final class AppSettings {
             }
         }
         return "eu";
+    }
+
+    static String serverLabel(Context context) {
+        String id = server(context);
+        for (int index = 0; index < SERVER_IDS.length; index++) {
+            if (SERVER_IDS[index].equals(id)) {
+                return SERVER_LABELS[index];
+            }
+        }
+        return SERVER_LABELS[0];
     }
 
     static void setServer(Context context, String id) {

@@ -2,7 +2,7 @@
 
 [github.com/BelkaBoi/petittracker](https://github.com/BelkaBoi/petittracker) · [Releases](https://github.com/BelkaBoi/petittracker/releases/latest)
 
-Linux Tkinter desktop port of PetitTracker — a **gameta.gg offers tracker** for Petit Planet. It uses the same public EU, Asia and US trading offers feeds as the Windows and Android apps: polls every 5 seconds, shows Star Code alert cards, and keeps a daily Kept/Banned list.
+Linux Tkinter desktop port of PetitTracker — a **gameta.gg offers tracker** for Petit Planet. It uses the same public EU, Asia, US and TW/HK/MO trading offers feeds as the Windows and Android apps: polls every 5 seconds, shows Star Code alert cards, and keeps a daily Kept/Banned list.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ Base URL: `https://gameta.gg/petit-planet`
 
 For each selected item:
 
-1. `GET /api/trading/offers?server=eu` — server offers list (`checked` and `items` with `id`, `price`, `n`). Use `asia` or `us` for the other servers (selected in the app). If the item is not listed, no detail request is made.
+1. `GET /api/trading/offers?server=eu` — server offers list (`checked` and `items` with `id`, `price`, `n`). Use `asia`, `us` or `cht` (TW, HK, MO) for the other servers (selected in the app). If the item is not listed, no detail request is made.
 2. `GET /api/trading/offers/item?server=eu&id=<itemId>` — the item's `racks` array (same server value):
 
 ```json
@@ -74,7 +74,7 @@ Requests use an 8-second timeout, `no-cache` headers, and a cache-busting `_=<mi
 - **Copy** copies the bare code and shows a Keep/Sold out status card. **Close & Keep** keeps the normal cooldown. **Codes list** shows Kept (all non-banned codes seen today) and Banned tabs, newest status change first, with an item filter and Restore / Ban for today actions.
 - Alert cards are positioned along the right edge of the screen (vertically centered); status cards sit at the bottom right.
 - Accent color is chosen with the Tk color picker and saved to `settings.json`.
-- Server EU / Asia / US is chosen in the window and saved to `settings.json`; switching it resets the current day's state.
+- Server EU / Asia / US / TW, HK, MO is chosen in the window and saved to `settings.json`; switching it resets the current day's state.
 - UI text uses the bundled **Plus Jakarta Sans** font from `fonts/PlusJakartaSans-Variable.ttf`; it is installed into `~/.fonts` on first launch if missing.
 
 ## Local files
@@ -98,7 +98,7 @@ The app checks the public GitHub Releases feed for `BelkaBoi/petittracker` and c
 - When a newer release with that asset exists, the app asks before downloading. The download is checked against the release asset size and the gzip magic bytes.
 - For a script install, the archive is saved to `~/Downloads/petittracker-linux.tar.gz` and the app shows its path. Extract it over this folder to update, then restart the app. The running script does not replace itself or restart automatically.
 
-To publish a Linux update, create a release with a higher tag (for example `v2.0.8`) and attach `petittracker-linux.tar.gz` containing this folder. Keep the asset name matching `DEFAULT_UPDATE_ASSET`.
+To publish a Linux update, create a release with a higher tag (for example `v2.0.9`) and attach `petittracker-linux.tar.gz` containing this folder. Keep the asset name matching `DEFAULT_UPDATE_ASSET`.
 
 ## Limitations
 

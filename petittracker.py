@@ -21,7 +21,7 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.0.8"
+APP_VERSION = "2.0.9"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
 FONT_FAMILY = "Plus Jakarta Sans"
@@ -29,7 +29,15 @@ SERVERS = [
     {"id": "eu", "label": "EU"},
     {"id": "asia", "label": "Asia"},
     {"id": "us", "label": "US"},
+    {"id": "cht", "label": "TW, HK, MO"},
 ]
+
+
+def server_label(server_id):
+    return next(
+        (entry["label"] for entry in SERVERS if entry["id"] == server_id),
+        server_id.upper(),
+    )
 ITEMS = [
     {"id": 30136, "name": "Meteorite Ore", "short": "Ore"},
     {"id": 30113, "name": "Dracaena Wood", "short": "Wood"},
@@ -672,7 +680,7 @@ class Tracker(threading.Thread):
             self.history.clear()
             self.revision += 1
             save_state(self.shown, self.banned, self.history)
-        log(f"server switched to {SERVER}: state reset")
+        log(f"server switched to {server_label(SERVER)}: state reset")
 
     def stop(self):
         self.stopped.set()
@@ -1237,7 +1245,7 @@ class App:
         self.author_label.bind("<Button-1>", lambda event: webbrowser.open(APP_AUTHOR_URL))
         self.server_header_label = tk.Label(
             header,
-            text=f"server {SERVER.upper()} · v{APP_VERSION}",
+            text=f"server {server_label(SERVER)} · v{APP_VERSION}",
             bg=BG,
             fg=MUTED,
             font=(FONT_FAMILY, 9),
@@ -1393,9 +1401,9 @@ class App:
         SERVER = server_id
         save_settings({"accent": ACCENT, "server": SERVER})
         self.update_server_buttons()
-        self.server_header_label.config(text=f"server {SERVER.upper()} · v{APP_VERSION}")
+        self.server_header_label.config(text=f"server {server_label(SERVER)} · v{APP_VERSION}")
         self.tracker.reset_for_server()
-        self.status.config(text=f"Switched to {SERVER.upper()}", fg=MUTED)
+        self.status.config(text=f"Switched to {server_label(SERVER)}", fg=MUTED)
         self.details.config(text="")
         log(f"server: {SERVER}")
 

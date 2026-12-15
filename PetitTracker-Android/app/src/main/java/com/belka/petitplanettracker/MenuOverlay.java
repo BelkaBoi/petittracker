@@ -301,7 +301,7 @@ final class MenuOverlay {
         content.addView(authorView);
 
         serverLabel = new TextView(context);
-        serverLabel.setText("server " + AppSettings.server(context).toUpperCase() + " · v" + versionName());
+        serverLabel.setText("server " + AppSettings.serverLabel(context) + " · v" + versionName());
         serverLabel.setTextColor(MUTED);
         serverLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         LinearLayout.LayoutParams serverLabelParams = new LinearLayout.LayoutParams(
@@ -310,16 +310,29 @@ final class MenuOverlay {
         );
         content.addView(serverLabel, serverLabelParams);
 
-        LinearLayout serverRow = new LinearLayout(context);
-        serverRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams serverRowParams = new LinearLayout.LayoutParams(
+        LinearLayout serverGrid = new LinearLayout(context);
+        serverGrid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams serverGridParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        serverRowParams.topMargin = dp(6);
-        serverRowParams.bottomMargin = dp(14);
-        content.addView(serverRow, serverRowParams);
+        serverGridParams.topMargin = dp(6);
+        serverGridParams.bottomMargin = dp(14);
+        content.addView(serverGrid, serverGridParams);
+        LinearLayout serverRow = null;
         for (int index = 0; index < AppSettings.SERVER_IDS.length; index++) {
+            if (index % 2 == 0) {
+                serverRow = new LinearLayout(context);
+                serverRow.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams serverRowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                if (index > 0) {
+                    serverRowParams.topMargin = dp(6);
+                }
+                serverGrid.addView(serverRow, serverRowParams);
+            }
             final String id = AppSettings.SERVER_IDS[index];
             Button button = actionButton(AppSettings.SERVER_LABELS[index], PANEL, FG);
             button.setOnClickListener(v -> chooseServer(id));
@@ -328,7 +341,7 @@ final class MenuOverlay {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f
             );
-            if (index > 0) {
+            if (index % 2 == 1) {
                 buttonParams.leftMargin = dp(6);
             }
             serverRow.addView(button, buttonParams);
@@ -609,10 +622,10 @@ final class MenuOverlay {
         }
         AppSettings.setServer(context, id);
         TrackerStore.getInstance(context).resetForServer();
-        serverLabel.setText("server " + id.toUpperCase() + " · v" + versionName());
+        serverLabel.setText("server " + AppSettings.serverLabel(context) + " · v" + versionName());
         refreshServerButtons();
         refreshStatus();
-        TrackerStatus.status = "Switched to " + id.toUpperCase();
+        TrackerStatus.status = "Switched to " + AppSettings.serverLabel(context);
         TrackerStatus.details = "";
     }
 

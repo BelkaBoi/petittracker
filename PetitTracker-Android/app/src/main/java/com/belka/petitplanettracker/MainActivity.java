@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
 
         TextView intro = new TextView(this);
         intro.setText(
-            "PetitTracker watches the public EU offers feed every 5 seconds and shows "
+            "PetitTracker watches the public EU, Asia, US and TW/HK/MO offers feeds every 5 seconds and shows "
                 + "Star Code cards over your game. It also keeps today's Kept/Banned list "
                 + "and a movable menu overlay. No account or login is needed."
         );
