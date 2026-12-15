@@ -2,6 +2,7 @@ package com.belka.petitplanettracker;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
@@ -34,6 +35,7 @@ public final class MainActivity extends Activity {
     private Button batteryButton;
     private Button installButton;
     private Button startButton;
+    private Button serverButton;
     private boolean notificationAsked;
     private boolean launched;
     private boolean launchCheckDone;
@@ -58,6 +60,7 @@ public final class MainActivity extends Activity {
         }
         UpdateManager.installIfReady(this);
         refreshPermissions();
+        refreshServerButton();
     }
 
     @Override
@@ -114,6 +117,20 @@ public final class MainActivity extends Activity {
         introParams.topMargin = dp(10);
         introParams.bottomMargin = dp(18);
         box.addView(intro, introParams);
+
+        serverButton = new Button(this);
+        serverButton.setAllCaps(false);
+        serverButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        serverButton.setTypeface(Fonts.sans(this, Typeface.BOLD));
+        serverButton.setPadding(dp(14), dp(11), dp(14), dp(11));
+        serverButton.setOnClickListener(v -> showServerDialog());
+        LinearLayout.LayoutParams serverParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        serverParams.bottomMargin = dp(18);
+        box.addView(serverButton, serverParams);
+        refreshServerButton();
 
         TextView permTitle = new TextView(this);
         permTitle.setText("Permissions");
@@ -355,6 +372,54 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_SHORT
             ).show();
         }
+    }
+
+    private void refreshServerButton() {
+        if (serverButton == null) {
+            return;
+        }
+        serverButton.setText("Server: " + AppSettings.serverLabel(this));
+        serverButton.setTextColor(accent);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PANEL);
+        background.setCornerRadius(dp(12));
+        background.setStroke(dp(1), 0xFF3A3D43);
+        serverButton.setBackground(background);
+    }
+
+    private void showServerDialog() {
+        final String[] ids = AppSettings.SERVER_IDS;
+        final String[] labels = AppSettings.SERVER_LABELS;
+        String current = AppSettings.server(this);
+        int checked = 0;
+        for (int index = 0; index < ids.length; index++) {
+            if (ids[index].equals(current)) {
+                checked = index;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Server")
+            .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                String id = ids[which];
+                if (!id.equals(AppSettings.server(this))) {
+                    AppSettings.setServer(this, id);
+                    TrackerStore.getInstance(this).resetForServer();
+                    refreshServerButton();
+                    if (TrackerService.isRunning) {
+                        TrackerStatus.status = "Switched to " + labels[which];
+                        TrackerStatus.details = "";
+                    }
+                    Toast.makeText(
+                        this,
+                        "Server set to " + labels[which],
+                        Toast.LENGTH_SHORT
+                    ).show();
+                }
+                dialog.dismiss();
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private void refreshPermissions() {

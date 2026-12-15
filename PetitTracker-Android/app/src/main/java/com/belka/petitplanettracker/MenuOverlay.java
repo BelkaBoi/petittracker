@@ -58,7 +58,6 @@ final class MenuOverlay {
     private TextView detailsView;
     private TextView permissionsTitle;
     private TextView serverLabel;
-    private final Map<String, Button> serverButtons = new HashMap<>();
     private Button hideButton;
     private Button codesButton;
     private Button accentButton;
@@ -308,46 +307,8 @@ final class MenuOverlay {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         );
+        serverLabelParams.bottomMargin = dp(14);
         content.addView(serverLabel, serverLabelParams);
-
-        LinearLayout serverGrid = new LinearLayout(context);
-        serverGrid.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams serverGridParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        serverGridParams.topMargin = dp(6);
-        serverGridParams.bottomMargin = dp(14);
-        content.addView(serverGrid, serverGridParams);
-        LinearLayout serverRow = null;
-        for (int index = 0; index < AppSettings.SERVER_IDS.length; index++) {
-            if (index % 2 == 0) {
-                serverRow = new LinearLayout(context);
-                serverRow.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams serverRowParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-                if (index > 0) {
-                    serverRowParams.topMargin = dp(6);
-                }
-                serverGrid.addView(serverRow, serverRowParams);
-            }
-            final String id = AppSettings.SERVER_IDS[index];
-            Button button = actionButton(AppSettings.SERVER_LABELS[index], PANEL, FG);
-            button.setOnClickListener(v -> chooseServer(id));
-            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
-            );
-            if (index % 2 == 1) {
-                buttonParams.leftMargin = dp(6);
-            }
-            serverRow.addView(button, buttonParams);
-            serverButtons.put(id, button);
-        }
-        refreshServerButtons();
 
         LinearLayout modes = new LinearLayout(context);
         modes.setOrientation(LinearLayout.VERTICAL);
@@ -503,7 +464,7 @@ final class MenuOverlay {
         refreshModes();
         refreshStatus();
         refreshPermissions();
-        refreshServerButtons();
+        serverLabel.setText("server " + AppSettings.serverLabel(context) + " · v" + versionName());
         main.postDelayed(ticker, 1000);
     }
 
@@ -614,33 +575,6 @@ final class MenuOverlay {
         }
         refreshModes();
         refreshStatus();
-    }
-
-    private void chooseServer(String id) {
-        if (id.equals(AppSettings.server(context))) {
-            return;
-        }
-        AppSettings.setServer(context, id);
-        TrackerStore.getInstance(context).resetForServer();
-        serverLabel.setText("server " + AppSettings.serverLabel(context) + " · v" + versionName());
-        refreshServerButtons();
-        refreshStatus();
-        TrackerStatus.status = "Switched to " + AppSettings.serverLabel(context);
-        TrackerStatus.details = "";
-    }
-
-    private void refreshServerButtons() {
-        String current = AppSettings.server(context);
-        for (int index = 0; index < AppSettings.SERVER_IDS.length; index++) {
-            String id = AppSettings.SERVER_IDS[index];
-            Button button = serverButtons.get(id);
-            if (button == null) {
-                continue;
-            }
-            boolean selected = id.equals(current);
-            button.setTextColor(selected ? AppSettings.textOn(accent) : FG);
-            button.setBackground(rounded(selected ? accent : PANEL, dp(12)));
-        }
     }
 
     private void closeApp() {

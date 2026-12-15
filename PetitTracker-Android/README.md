@@ -8,7 +8,7 @@ Android 17 port of PetitTracker — a gameta.gg offers tracker. Polls the public
 
 Download: [PetitTracker.apk](https://github.com/BelkaBoi/petittracker/releases/latest/download/PetitTracker.apk)
 
-Local build output: `dist/PetitTracker.apk` — version 2.0.9, versionCode 11, target SDK 37. `dist/` is ignored by git.
+Local build output: `dist/PetitTracker.apk` — version 2.1.0, versionCode 12, target SDK 37. `dist/` is ignored by git.
 
 Debug-signed for sideloading. Install with:
 
@@ -29,7 +29,7 @@ or copy the APK to the phone and allow installs from unknown sources.
 ## UI
 
 - The main menu is a constant floating overlay that starts in the top-left corner over other apps; it is not part of the app window.
-- Pick the **server** (EU / Asia / US / TW, HK, MO) in the menu before selecting modes; the current server is shown in the header (`server EU`). Switching the server resets the current day's Kept/Banned history.
+- Pick the **server** with the **Server** button on the app's intro screen (EU / Asia / US / TW, HK, MO); it opens a selection dialog. The overlay header shows the active server (`server EU`). Switching the server resets the current day's Kept/Banned history.
 - Drag the grip (`⠿`) or the title to move the menu, drag the `◢` corner to resize it, or tap outside the menu to collapse it to the `☰` handle.
 - Tap `‹` to hide the menu to the small `☰` handle; tap `☰` to reopen it. The handle can also be dragged.
 - Alert cards and Keep/Sold out status cards are smaller by default; each is draggable by its grip/header and resizable with its own `◢` corner.

@@ -98,7 +98,7 @@ The app checks the public GitHub Releases feed for `BelkaBoi/petittracker` and c
 - When a newer release with that asset exists, the app asks before downloading. The download is checked against the release asset size and the gzip magic bytes.
 - For a script install, the archive is saved to `~/Downloads/petittracker-linux.tar.gz` and the app shows its path. Extract it over this folder to update, then restart the app. The running script does not replace itself or restart automatically.
 
-To publish a Linux update, create a release with a higher tag (for example `v2.0.9`) and attach `petittracker-linux.tar.gz` containing this folder. Keep the asset name matching `DEFAULT_UPDATE_ASSET`.
+To publish a Linux update, create a release with a higher tag (for example `v2.1.0`) and attach `petittracker-linux.tar.gz` containing this folder. Keep the asset name matching `DEFAULT_UPDATE_ASSET`.
 
 ## Limitations
 

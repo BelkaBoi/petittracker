@@ -151,7 +151,7 @@ Watch the product video on YouTube: [https://www.youtube.com/watch?v=qpUVroPedQk
 
 **Android**
 * The main menu is a floating overlay that starts in the top-left corner. Drag its grip (`⠿`) or title to move it, drag the `◢` corner to resize it, or tap outside to collapse it to the `☰` handle. Tap `‹` to hide it and `☰` to reopen it.
-* Pick the **server** (EU / Asia / US / TW, HK, MO) in the menu before selecting modes; the current server is shown in the header (`server EU`). Switching the server resets the current day's Kept/Banned history.
+* Pick the **server** with the **Server** button on the app's intro screen (EU / Asia / US / TW, HK, MO); it opens a selection dialog. The overlay header shows the active server (`server EU`). Switching the server resets the current day's Kept/Banned history.
 * Select one or more tracked items in the menu. New racks show up as compact popups that are draggable by their header and resizable with their `◢` corner; text scales with the popup width.
 * **Copy** copies the bare Star Code (no toast) and shows a Keep / Sold out card.
 * **Close & Keep** closes a code card and keeps the normal 10-minute cooldown. **Keep** removes a ban and resets the cooldown. **Sold out** bans a code until the next local midnight reset.
@@ -245,7 +245,7 @@ All apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and c
 * **Windows:** checks the latest release for `PetitTracker.exe`, verifies size and the `MZ` header, then a PowerShell updater waits for the old process and replaces/restarts the EXE. Put the EXE in a writable folder. `update_config.json` and `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` can override the repo/asset.
 * **Linux:** checks for `petittracker-linux.tar.gz`, verifies size and gzip header, saves it to `~/Downloads/petittracker-linux.tar.gz`, and shows the path. Extract over this folder to update; there is no self-replacing binary.
 
-Publish a release with a higher tag (for example `v2.0.9`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
+Publish a release with a higher tag (for example `v2.1.0`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

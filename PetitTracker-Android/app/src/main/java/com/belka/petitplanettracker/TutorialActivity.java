@@ -1,8 +1,10 @@
 package com.belka.petitplanettracker;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -13,11 +15,15 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public final class TutorialActivity extends Activity {
     private static final int BG = 0xFF1E1F22;
     private static final int PANEL = 0xFF2B2D31;
     private static final int FG = 0xFFF2F3F5;
+    private static final String VIDEO_ID = "CNfa3GF1Oxo";
+    private static final String WATCH_URL = "https://www.youtube.com/watch?v=" + VIDEO_ID;
+    private static final String ORIGIN = "https://com.belka.petitplanettracker/";
 
     private WebView webView;
 
@@ -48,6 +54,24 @@ public final class TutorialActivity extends Activity {
         ));
         top.addView(title);
 
+        Button open = new Button(this);
+        open.setText("YouTube");
+        open.setAllCaps(false);
+        open.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        open.setTextColor(FG);
+        GradientDrawable openBackground = new GradientDrawable();
+        openBackground.setColor(PANEL);
+        openBackground.setCornerRadius(dp(10));
+        open.setBackground(openBackground);
+        open.setPadding(dp(14), dp(4), dp(14), dp(4));
+        open.setOnClickListener(v -> openOnYouTube());
+        LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        openParams.rightMargin = dp(8);
+        top.addView(open, openParams);
+
         Button close = new Button(this);
         close.setText("Close");
         close.setAllCaps(false);
@@ -77,23 +101,32 @@ public final class TutorialActivity extends Activity {
         webParams.topMargin = dp(8);
         root.addView(webView, webParams);
 
+        // YouTube rejects embeds when the embedding page pretends to be youtube.com
+        // (Error 152-4). Use the app ID as the page origin instead.
         String html =
             "<!doctype html><html><head>"
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + "<meta name=\"referrer\" content=\"strict-origin-when-cross-origin\">"
                 + "<style>html,body{margin:0;padding:0;height:100%;background:#000;}"
                 + "iframe{width:100%;height:100%;border:0;}</style></head><body>"
-                + "<iframe src=\"https://www.youtube.com/embed/CNfa3GF1Oxo"
-                + "?playsinline=1&autoplay=1&rel=0\" title=\"Restricted settings tutorial\" "
+                + "<iframe src=\"https://www.youtube.com/embed/" + VIDEO_ID
+                + "?playsinline=1&autoplay=1&rel=0&modestbranding=1\" title=\"Restricted settings tutorial\" "
                 + "allow=\"autoplay; encrypted-media; picture-in-picture\" "
                 + "allowfullscreen></iframe></body></html>";
-        webView.loadDataWithBaseURL(
-            "https://www.youtube.com",
-            html,
-            "text/html",
-            "utf-8",
-            null
-        );
+        webView.loadDataWithBaseURL(ORIGIN, html, "text/html", "utf-8", null);
         setContentView(root);
+    }
+
+    private void openOnYouTube() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WATCH_URL)));
+        } catch (Exception exception) {
+            Toast.makeText(
+                this,
+                "Open YouTube and search: PetitTracker Android Tutorial",
+                Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     @Override
