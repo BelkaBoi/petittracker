@@ -70,7 +70,7 @@
 <!-- ABOUT THE PROJECT -->
 ## About The Project
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/qpUVroPedQk?si=OYWr_OnGqgsXHtQx&amp;controls=0" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+[![Watch the PetitTracker product video][video-preview]][video-url]
 
 PetitTracker is a read-only client for the public **gameta.gg Petit Planet trading offers API**. It polls the EU, Asia, US or TW, HK, MO offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of codes you kept or marked as sold out. It does not sign in, does not use a game account, and does not read or inject into the game client.
 
@@ -140,7 +140,7 @@ Grab the latest build for your platform or run it from source.
 <!-- DEMO -->
 ## Demo
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/qpUVroPedQk?si=OYWr_OnGqgsXHtQx&amp;controls=0" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+[![Watch the PetitTracker product video][video-preview]][video-url]
 
 Watch the product video on YouTube: [https://www.youtube.com/watch?v=qpUVroPedQk](https://www.youtube.com/watch?v=qpUVroPedQk)
 
@@ -378,3 +378,5 @@ Project Link: [https://github.com/BelkaBoi/petittracker](https://github.com/Belk
 [github-shield]: https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white
 [font-shield]: https://img.shields.io/badge/Font-Plus%20Jakarta%20Sans-2EA44F?style=for-the-badge
 [font-url]: https://fonts.google.com/specimen/Plus+Jakarta+Sans
+[video-url]: https://www.youtube.com/watch?v=qpUVroPedQk
+[video-preview]: https://img.youtube.com/vi/qpUVroPedQk/hqdefault.jpg
