@@ -242,7 +242,7 @@ All apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and c
 * **Windows:** checks the latest release for `PetitTracker.exe`, verifies size and the `MZ` header, then a PowerShell updater waits for the old process and replaces/restarts the EXE. Put the EXE in a writable folder. `update_config.json` and `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` can override the repo/asset.
 * **Linux:** checks for `petittracker-linux.tar.gz`, verifies size and gzip header, saves it to `~/Downloads/petittracker-linux.tar.gz`, and shows the path. Extract over this folder to update; there is no self-replacing binary.
 
-Publish a release with a higher tag (for example `v2.1.1`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
+Publish a release with a higher tag (for example `v2.1.2`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

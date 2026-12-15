@@ -25,7 +25,7 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.1.1"
+APP_VERSION = "2.1.2"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
 FONT_FAMILY = "Plus Jakarta Sans"
@@ -780,6 +780,10 @@ class Popup:
             command=self.close_keep,
         ).pack(side="right")
 
+        self.win.update_idletasks()
+        self.width = max(Popup.WIDTH, self.win.winfo_reqwidth())
+        self.height = max(Popup.HEIGHT, self.win.winfo_reqheight() + 6)
+
     def apply_accent(self, color):
         self.title_label.config(fg=color)
         self.copy_button.config(
@@ -880,6 +884,10 @@ class StatusPanel:
             cursor="hand2",
             command=self.sold_out,
         ).pack(side="right")
+
+        self.win.update_idletasks()
+        self.width = max(StatusPanel.WIDTH, self.win.winfo_reqwidth())
+        self.height = max(StatusPanel.HEIGHT, self.win.winfo_reqheight() + 6)
 
     def apply_accent(self, color):
         self.item_label.config(fg=color)
@@ -998,6 +1006,10 @@ class CodesWindow:
         self.body.bind("<Configure>", self._on_body_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
         self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.win.update_idletasks()
+        codes_width = max(720, self.win.winfo_reqwidth() + 16)
+        codes_height = max(650, self.win.winfo_reqheight() + 16)
+        self.win.geometry(f"{codes_width}x{codes_height}+70+60")
         self.refresh(force=True)
 
     def _on_body_configure(self, event):
@@ -1212,7 +1224,6 @@ class App:
         self.root = tk.Tk()
         self.root.title(f"{APP_NAME} by {APP_AUTHOR} {APP_VERSION}")
         self.root.configure(bg=BG)
-        self.root.geometry("420x356+40+40")
         self.root.resizable(False, False)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.report_callback_exception = self.report_callback_exception
@@ -1390,6 +1401,10 @@ class App:
             cursor="hand2",
             command=self.close,
         ).pack(side="right")
+        self.root.update_idletasks()
+        window_width = max(420, self.root.winfo_reqwidth() + 8)
+        window_height = max(356, self.root.winfo_reqheight() + 8)
+        self.root.geometry(f"{window_width}x{window_height}+40+40")
         log(
             f"startup: v{APP_VERSION} "
             f"frozen={bool(getattr(sys, 'frozen', False))} dir={APP_DIR}"
@@ -1619,13 +1634,13 @@ class App:
         margin = 24
         gap = 10
         count = len(self.popups)
-        total = count * Popup.HEIGHT + (count - 1) * gap
-        x = screen_width - Popup.WIDTH - margin
+        total = sum(popup.height for popup in self.popups) + (count - 1) * gap
         y = max(margin, (screen_height - total) // 2)
         for popup in self.popups:
-            popup.win.geometry(f"{Popup.WIDTH}x{Popup.HEIGHT}+{x}+{y}")
+            x = max(margin, screen_width - popup.width - margin)
+            popup.win.geometry(f"{popup.width}x{popup.height}+{x}+{y}")
             popup.win.deiconify()
-            y += Popup.HEIGHT + gap
+            y += popup.height + gap
 
     def show_status_panel(self, rack):
         key = rack["key"]
@@ -1650,12 +1665,12 @@ class App:
         margin = 24
         bottom = 72
         gap = 8
-        x = screen_width - StatusPanel.WIDTH - margin
         y = screen_height - bottom
         for panel in reversed(self.status_panels):
-            y -= StatusPanel.HEIGHT
+            y -= panel.height
+            x = max(margin, screen_width - panel.width - margin)
             panel.win.geometry(
-                f"{StatusPanel.WIDTH}x{StatusPanel.HEIGHT}+{x}+{y}"
+                f"{panel.width}x{panel.height}+{x}+{max(margin, y)}"
             )
             panel.win.deiconify()
             y -= gap
