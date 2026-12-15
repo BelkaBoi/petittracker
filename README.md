@@ -27,7 +27,7 @@
     <a href="#getting-started"><strong>Explore the docs »</strong></a>
     <br />
     <br />
-    <a href="https://www.youtube.com/watch?v=qpUVroPedQk">View Demo</a>
+    <a href="#demo">View Demo</a>
     &middot;
     <a href="https://github.com/BelkaBoi/petittracker/issues/new?labels=bug">Report Bug</a>
     &middot;
@@ -69,8 +69,6 @@
 
 <!-- ABOUT THE PROJECT -->
 ## About The Project
-
-[![Watch the PetitTracker product video][video-preview]][video-url]
 
 PetitTracker is a read-only client for the public **gameta.gg Petit Planet trading offers API**. It polls the EU, Asia, US or TW, HK, MO offers feed every five seconds, turns new racks into Star Code alerts, and keeps a daily list of codes you kept or marked as sold out. It does not sign in, does not use a game account, and does not read or inject into the game client.
 
@@ -140,9 +138,7 @@ Grab the latest build for your platform or run it from source.
 <!-- DEMO -->
 ## Demo
 
-[![Watch the PetitTracker product video][video-preview]][video-url]
-
-Watch the product video on YouTube: [https://www.youtube.com/watch?v=qpUVroPedQk](https://www.youtube.com/watch?v=qpUVroPedQk)
+https://github.com/user-attachments/assets/dbf0a8c5-5f59-46e0-98d1-634fb0e5c9c6
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -379,5 +375,3 @@ Project Link: [https://github.com/BelkaBoi/petittracker](https://github.com/Belk
 [github-shield]: https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white
 [font-shield]: https://img.shields.io/badge/Font-Plus%20Jakarta%20Sans-2EA44F?style=for-the-badge
 [font-url]: https://fonts.google.com/specimen/Plus+Jakarta+Sans
-[video-url]: https://www.youtube.com/watch?v=qpUVroPedQk
-[video-preview]: https://img.youtube.com/vi/qpUVroPedQk/hqdefault.jpg
