@@ -11,6 +11,7 @@ PetitTracker-Android/build/
 PetitTracker-Android/keystore/
 PetitTracker-Android/local.properties
 .multitool/
+.gigatool/
 *.jks
 *.keystore
 *.p12

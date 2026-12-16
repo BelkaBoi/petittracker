@@ -16,6 +16,8 @@ public final class Item {
         new Item(30113, "Dracaena Wood", "Wood"),
         new Item(30031, "Tree Sap", "Sap"),
         new Item(30115, "Frostpine Wood", "Frost"),
+        new Item(30106, "Ginkgo Wood", "Ginkgo"),
+        new Item(30107, "Fir Wood", "Fir"),
     };
 
     public static Item byId(int id) {

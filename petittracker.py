@@ -21,7 +21,7 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.1.2"
+APP_VERSION = "2.2.0"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
 FONT_FAMILY = "Plus Jakarta Sans"
@@ -43,6 +43,8 @@ ITEMS = [
     {"id": 30113, "name": "Dracaena Wood", "short": "Wood"},
     {"id": 30031, "name": "Tree Sap", "short": "Sap"},
     {"id": 30115, "name": "Frostpine Wood", "short": "Frost"},
+    {"id": 30106, "name": "Ginkgo Wood", "short": "Ginkgo"},
+    {"id": 30107, "name": "Fir Wood", "short": "Fir"},
 ]
 POLL_SECONDS = 5
 COOLDOWN_SECONDS = 600
