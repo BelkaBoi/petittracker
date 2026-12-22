@@ -126,10 +126,12 @@ public final class TrackerService extends Service {
                 }
                 try {
                     OffersData data = fetchOffers(item.id);
-                    long now = System.currentTimeMillis();
-                    List<Rack> fresh = store.collect(item.id, item.name, data.racks, now);
                     results.add(new Result(item, data, null));
-                    newRacks.addAll(fresh);
+                    if (!data.stale) {
+                        long now = System.currentTimeMillis();
+                        List<Rack> fresh = store.collect(item.id, item.name, data.racks, now);
+                        newRacks.addAll(fresh);
+                    }
                 } catch (Exception exception) {
                     results.add(new Result(item, null, exception.getMessage()));
                     Log.w("PetitTracker", "poll error " + item.name, exception);
@@ -187,11 +189,21 @@ public final class TrackerService extends Service {
             }
         }
         if (entry == null) {
-            return new OffersData(false, null, total, -1, checked);
+            return new OffersData(false, null, total, -1, checked, checkedIsStale(checked));
         }
         int price = entry.optInt("price", -1);
         JSONObject detail = fetchJson("/api/trading/offers/item?server=" + AppSettings.server(this) + "&id=" + itemId);
-        return new OffersData(true, detail.optJSONArray("racks"), total, price, checked);
+        return new OffersData(true, detail.optJSONArray("racks"), total, price, checked,
+            checkedIsStale(checked));
+    }
+
+    private static boolean checkedIsStale(String value) {
+        try {
+            OffsetDateTime checked = OffsetDateTime.parse(value);
+            return checked.plusSeconds(120).isBefore(OffsetDateTime.now());
+        } catch (Exception exception) {
+            return true;
+        }
     }
 
     private JSONObject fetchJson(String path) throws Exception {
@@ -230,6 +242,18 @@ public final class TrackerService extends Service {
     private String buildStatus(String time, List<Result> results) {
         if (results.isEmpty()) {
             return time + " · no modes selected";
+        }
+        boolean anyStale = false;
+        boolean anyError = false;
+        for (Result result : results) {
+            if (result.error != null) {
+                anyError = true;
+            } else if (result.data != null && result.data.stale) {
+                anyStale = true;
+            }
+        }
+        if (anyStale && !anyError) {
+            return time + " · site data stale — browser check required";
         }
         if (results.size() == 1 && results.get(0).error == null) {
             Result result = results.get(0);
@@ -507,13 +531,15 @@ public final class TrackerService extends Service {
         final int total;
         final int price;
         final String checked;
+        final boolean stale;
 
-        OffersData(boolean inOffers, JSONArray racks, int total, int price, String checked) {
+        OffersData(boolean inOffers, JSONArray racks, int total, int price, String checked, boolean stale) {
             this.inOffers = inOffers;
             this.racks = racks;
             this.total = total;
             this.price = price;
             this.checked = checked;
+            this.stale = stale;
         }
     }
 }

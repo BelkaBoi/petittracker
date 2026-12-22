@@ -197,6 +197,14 @@ For each selected item it makes two GET requests:
 * Each rack is keyed as `itemId:code`. A shown/copied/kept code has a 10-minute cooldown; banned codes are hidden until the next local midnight, which also clears the daily history.
 * Polling runs every 5 seconds (at least 1 second between polls). The apps start with no modes selected.
 
+### Stale-data guard
+
+The site now gates fresh feeds behind a Cloudflare Turnstile check (`GET/POST /api/pass`), which a desktop or mobile HTTP client cannot pass. Unverified requests still return data, but it is a snapshot about a day old (`checked` is ~24 hours behind). The trackers therefore compare `checked` with the current UTC time:
+
+* if `checked` is missing or older than 120 seconds, the feed is treated as stale;
+* stale racks do not update state and do not raise alerts or popups;
+* the status line shows `site data stale (checked HH:MM:SS) — browser check required`, and `--once` reports `"stale": true`.
+
 | Item ID | Item |
 |---|---|
 | `30136` | Meteorite Ore |
@@ -244,7 +252,7 @@ All apps check the public GitHub Releases feed for `BelkaBoi/petittracker` and c
 * **Windows:** checks the latest release for `PetitTracker.exe`, verifies size and the `MZ` header, then a PowerShell updater waits for the old process and replaces/restarts the EXE. Put the EXE in a writable folder. `update_config.json` and `PETIT_UPDATE_REPO` / `PETIT_UPDATE_ASSET` can override the repo/asset.
 * **Linux:** checks for `petittracker-linux.tar.gz`, verifies size and gzip header, saves it to `~/Downloads/petittracker-linux.tar.gz`, and shows the path. Extract over this folder to update; there is no self-replacing binary.
 
-Publish a release with a higher tag (for example `v2.2.0`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
+Publish a release with a higher tag (for example `v2.2.1`) and attach `PetitTracker.exe`, `PetitTracker.apk`, and `petittracker-linux.tar.gz` containing the `petittracker-linux/` folder. The private Android keystore is `PetitTracker-Android/keystore/petittracker.jks`; it is ignored by git and must be kept in a private backup. `build-apk.ps1` stops if it is missing; `-CreateDebugKey` creates a new install-only key that cannot update over the published APK.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

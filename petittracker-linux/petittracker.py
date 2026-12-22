@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 try:
     import fcntl
@@ -25,7 +25,7 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.2.1"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
 FONT_FAMILY = "Plus Jakarta Sans"
@@ -515,6 +515,19 @@ def site_time(value):
         return "—"
 
 
+STALE_AFTER_SECONDS = 120
+
+
+def checked_is_stale(value, threshold=STALE_AFTER_SECONDS):
+    try:
+        checked = datetime.fromisoformat(value)
+        if checked.tzinfo is None:
+            checked = checked.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - checked).total_seconds() > threshold
+    except Exception:
+        return True
+
+
 def format_time(ts):
     try:
         return datetime.fromtimestamp(float(ts)).strftime("%H:%M:%S")
@@ -575,6 +588,7 @@ class Tracker(threading.Thread):
                             "racks": len(racks),
                             "total": len(offers.get("items", [])),
                             "checked": offers.get("checked"),
+                            "stale": checked_is_stale(offers.get("checked")),
                             "_racks": racks,
                         }
                     )
@@ -594,7 +608,7 @@ class Tracker(threading.Thread):
             with self.state_lock:
                 for result in results:
                     racks = result.pop("_racks", None)
-                    if racks is None:
+                    if racks is None or result.get("stale"):
                         continue
                     fresh, was_changed = collect_new(
                         racks,
@@ -1571,6 +1585,16 @@ class App:
                     parts or ["no modes"]
                 )
             color = DANGER if has_error and not has_entry else (FG if has_entry else MUTED)
+            stale_results = [
+                result for result in results if result.get("stale") and not result.get("error")
+            ]
+            if stale_results and not has_error:
+                checked_text = site_time(stale_results[0].get("checked"))
+                status_text = (
+                    f"{payload['time']} · site data stale (checked {checked_text}) — "
+                    f"browser check required"
+                )
+                color = DANGER
             self.status.config(text=status_text, fg=color)
             if first:
                 self.details.config(
@@ -2025,6 +2049,7 @@ def run_once():
                 "entry": entry,
                 "total_items": len(offers.get("items", [])),
                 "site_checked": offers.get("checked"),
+                "stale": checked_is_stale(offers.get("checked")),
                 "racks": rows,
             }
         )
