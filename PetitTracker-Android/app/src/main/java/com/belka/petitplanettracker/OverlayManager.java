@@ -3,6 +3,7 @@ package com.belka.petitplanettracker;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -42,6 +43,7 @@ final class OverlayManager {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Rack> queue = new ArrayDeque<>();
     private final Map<String, CardWindow> statusCards = new HashMap<>();
+    private CardWindow checkWindow;
 
     private final int referenceWidth;
     private final int defaultWidth;
@@ -177,11 +179,117 @@ final class OverlayManager {
                 removeViewSafe(currentWindow.root);
                 currentWindow = null;
             }
+            if (checkWindow != null) {
+                removeViewSafe(checkWindow.root);
+                checkWindow = null;
+            }
             for (CardWindow window : statusCards.values()) {
                 removeViewSafe(window.root);
             }
             statusCards.clear();
         });
+    }
+
+    void showCheckRequired() {
+        main.post(() -> {
+            if (checkWindow != null) {
+                return;
+            }
+            checkWindow = createCheckCard();
+        });
+    }
+
+    void hideCheckRequired() {
+        main.post(() -> {
+            if (checkWindow != null) {
+                removeViewSafe(checkWindow.root);
+                checkWindow = null;
+            }
+        });
+    }
+
+    private void openBrowserCheck() {
+        try {
+            Intent intent = new Intent(context, CheckActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (Exception exception) {
+            Log.w(LOG_TAG, "browser check activity failed", exception);
+        }
+    }
+
+    private CardWindow createCheckCard() {
+        int accent = AppSettings.accent(context);
+        int[] screen = screenSize();
+        int width = Math.min(screen[0], Math.max(dp(150), Math.min(dp(280), screen[0] - dp(16))));
+        int x = Math.max(0, screen[0] - width - dp(10));
+        int y = Math.max(dp(12), Math.round((screen[1] - dp(150)) / 2f));
+        FrameLayout root = new FrameLayout(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(10), dp(8), dp(10), dp(10));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PANEL);
+        background.setCornerRadius(dp(14));
+        background.setStroke(dp(1), STROKE);
+        content.setBackground(background);
+
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dragGrip = text("⠿", 16, MUTED, false);
+        dragGrip.setPadding(0, 0, dp(4), 0);
+        dragGrip.setContentDescription("Drag popup");
+        header.addView(dragGrip);
+        TextView title = text("Browser check required", 14, accent, true);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+            0,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            1f
+        ));
+        header.addView(title);
+        content.addView(header);
+
+        TextView info = text(
+            "Site data is stale. Pass the check in the browser to resume alerts.",
+            11,
+            MUTED,
+            false
+        );
+        content.addView(info);
+
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        Button go = cardButton("Pass browser check", accent, AppSettings.textOn(accent));
+        go.setOnClickListener(v -> openBrowserCheck());
+        buttons.addView(go);
+        content.addView(buttons);
+
+        root.addView(content, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+            width,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        );
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.x = x;
+        params.y = y;
+        OverlayGestures.attachDrag(context, windowManager, root, params, dragGrip);
+        OverlayGestures.attachDrag(context, windowManager, root, params, title);
+        try {
+            windowManager.addView(root, params);
+        } catch (Exception exception) {
+            Log.w(LOG_TAG, "check popup overlay failed", exception);
+            return null;
+        }
+        return new CardWindow(root, params);
     }
 
     private CardWindow createCard(Rack rack, boolean status, int width, int height, int x, int y) {

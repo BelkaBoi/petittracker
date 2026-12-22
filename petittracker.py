@@ -1,9 +1,12 @@
+import base64
 import ctypes
 import json
 import os
 import queue
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -21,7 +24,7 @@ APP_NAME = "PetitTracker"
 APP_AUTHOR = "Belka"
 APP_AUTHOR_URL = "https://belka.eu.org"
 APP_AUTHOR_LABEL = "by Belka · belka.eu.org"
-APP_VERSION = "2.2.1"
+APP_VERSION = "2.2.2"
 BASE = "https://gameta.gg/petit-planet"
 SERVER = "eu"
 FONT_FAMILY = "Plus Jakarta Sans"
@@ -282,18 +285,246 @@ def fetch_json(path, timeout=8, bust=False):
     return fetch_url_json(BASE + path, timeout)
 
 
+SITE_COOKIE = ""
+BROWSER_PROFILE_DIR = os.path.join(tempfile.gettempdir(), "petittracker-browser-profile")
+BROWSER_CHECK_URL = "https://gameta.gg/petit-planet/trading/"
+
+
 def fetch_url_json(url, timeout=8):
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": UA,
-            "Accept": "application/json",
-            "Cache-Control": "no-cache, no-store, max-age=0",
-            "Pragma": "no-cache",
-        },
-    )
+    headers = {
+        "User-Agent": UA,
+        "Accept": "application/json",
+        "Cache-Control": "no-cache, no-store, max-age=0",
+        "Pragma": "no-cache",
+    }
+    if SITE_COOKIE and url.startswith("https://gameta.gg/"):
+        headers["Cookie"] = SITE_COOKIE
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def find_system_browser():
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA", "")
+        program_files = os.environ.get("PROGRAMFILES", r"C:\Program Files")
+        program_files_x86 = os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")
+        candidates = [
+            os.path.join(local, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(program_files, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(program_files_x86, "Google", "Chrome", "Application", "chrome.exe"),
+            os.path.join(program_files_x86, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(program_files, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(local, "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+            os.path.join(program_files, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+        ]
+        for path in candidates:
+            if path and os.path.exists(path):
+                return path
+        return None
+    for name in (
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "microsoft-edge",
+        "brave-browser",
+    ):
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
+def free_local_port():
+    sock = socket.socket()
+    try:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+    finally:
+        sock.close()
+
+
+class CdpSocket:
+    def __init__(self, url):
+        rest = url[5:]
+        hostport, _, path = rest.partition("/")
+        host, _, port = hostport.partition(":")
+        self.sock = socket.create_connection((host, int(port)), timeout=6)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall(
+            (
+                f"GET /{path} HTTP/1.1\r\nHost: {hostport}\r\nUpgrade: websocket\r\n"
+                f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            ).encode()
+        )
+        buffer = b""
+        while b"\r\n\r\n" not in buffer:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise OSError("CDP socket closed")
+            buffer += chunk
+        head, _, self.buffer = buffer.partition(b"\r\n\r\n")
+        if b" 101 " not in head.split(b"\r\n")[0]:
+            raise OSError("CDP handshake failed")
+
+    def _write_frame(self, opcode, payload):
+        header = bytearray([0x80 | opcode])
+        size = len(payload)
+        if size < 126:
+            header.append(0x80 | size)
+        elif size < 65536:
+            header.append(0x80 | 126)
+            header += struct.pack(">H", size)
+        else:
+            header.append(0x80 | 127)
+            header += struct.pack(">Q", size)
+        mask = os.urandom(4)
+        header += mask
+        masked = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+        self.sock.sendall(bytes(header) + masked)
+
+    def send(self, message):
+        self._write_frame(0x1, json.dumps(message).encode("utf-8"))
+
+    def _read_exact(self, size):
+        while len(self.buffer) < size:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise OSError("CDP socket closed")
+            self.buffer += chunk
+        data, self.buffer = self.buffer[:size], self.buffer[size:]
+        return data
+
+    def recv(self):
+        fragments = []
+        while True:
+            first, second = self._read_exact(2)
+            fin = first & 0x80
+            opcode = first & 0x0F
+            masked = second & 0x80
+            length = second & 0x7F
+            if length == 126:
+                length = struct.unpack(">H", self._read_exact(2))[0]
+            elif length == 127:
+                length = struct.unpack(">Q", self._read_exact(8))[0]
+            mask = self._read_exact(4) if masked else None
+            payload = self._read_exact(length)
+            if mask:
+                payload = bytes(
+                    byte ^ mask[index % 4] for index, byte in enumerate(payload)
+                )
+            if opcode == 0x9:
+                self._write_frame(0xA, payload)
+                continue
+            if opcode == 0xA:
+                continue
+            if opcode == 0x8:
+                raise OSError("CDP socket closed")
+            fragments.append(payload)
+            if fin:
+                return b"".join(fragments).decode("utf-8", "replace")
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def cdp_gameta_cookie(port):
+    with urllib.request.urlopen(
+        f"http://127.0.0.1:{port}/json/list", timeout=2
+    ) as response:
+        targets = json.loads(response.read().decode("utf-8"))
+    pages = [
+        target
+        for target in targets
+        if target.get("type") == "page"
+        and "gameta.gg" in (target.get("url") or "")
+    ]
+    if not pages:
+        return ""
+    socket_client = CdpSocket(pages[0]["webSocketDebuggerUrl"])
+    try:
+        socket_client.send({"id": 1, "method": "Network.getAllCookies"})
+        cookies = []
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            message = json.loads(socket_client.recv())
+            if message.get("id") == 1:
+                cookies = message.get("result", {}).get("cookies", [])
+                break
+    finally:
+        socket_client.close()
+    gameta = [
+        cookie
+        for cookie in cookies
+        if (cookie.get("domain") or "").lstrip(".").endswith("gameta.gg")
+    ]
+    if not any(cookie.get("name") == "pp_pass" for cookie in gameta):
+        return ""
+    return "; ".join(f"{cookie['name']}={cookie['value']}" for cookie in gameta)
+
+
+class BrowserCheck:
+    def __init__(self):
+        self.process = None
+        self.port = None
+
+    def running(self):
+        return self.process is not None and self.process.poll() is None
+
+    def start(self):
+        if self.running():
+            return True, "Browser is already open. Pass the check in it."
+        browser = find_system_browser()
+        if not browser:
+            return False, "No Chrome, Edge or Chromium browser found."
+        self.port = free_local_port()
+        os.makedirs(BROWSER_PROFILE_DIR, exist_ok=True)
+        args = [
+            browser,
+            f"--remote-debugging-port={self.port}",
+            f"--user-data-dir={BROWSER_PROFILE_DIR}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--window-size=1000,800",
+            BROWSER_CHECK_URL,
+        ]
+        creationflags = 0x08000000 if sys.platform == "win32" else 0
+        self.process = subprocess.Popen(
+            args,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+        log(f"browser check: opened {os.path.basename(browser)} on port {self.port}")
+        threading.Thread(
+            target=self._watch, args=(self.process, self.port), daemon=True
+        ).start()
+        return True, "Browser opened. Pass the check there; tracking resumes automatically."
+
+    def _watch(self, process, port):
+        global SITE_COOKIE
+        while process.poll() is None:
+            try:
+                cookie = cdp_gameta_cookie(port)
+                if cookie and cookie != SITE_COOKIE:
+                    SITE_COOKIE = cookie
+                    log("browser check: pp_pass cookie received")
+            except Exception:
+                pass
+            time.sleep(2)
+
+
+BROWSER_CHECK = BrowserCheck()
+
+
+def start_browser_check():
+    return BROWSER_CHECK.start()
 
 
 def clean_code(code):
@@ -820,6 +1051,119 @@ class Popup:
         self.app.forget_popup(self, copied)
 
 
+class CheckPopup:
+    WIDTH = 380
+
+    def __init__(self, app):
+        self.app = app
+        self.win = tk.Toplevel(app.root)
+        self.win.withdraw()
+        self.win.title("Browser check required")
+        self.win.overrideredirect(True)
+        self.win.configure(bg=PANEL)
+        self.win.attributes("-topmost", True)
+        self.win.protocol("WM_DELETE_WINDOW", self.dismiss)
+
+        self.title_label = tk.Label(
+            self.win,
+            text="Browser check required",
+            bg=PANEL,
+            fg=DANGER,
+            font=(FONT_FAMILY, 14, "bold"),
+            anchor="w",
+        )
+        self.title_label.pack(fill="x", padx=14, pady=(12, 0))
+        self.message = tk.Label(
+            self.win,
+            text="",
+            bg=PANEL,
+            fg=FG,
+            font=(FONT_FAMILY, 9),
+            justify="left",
+            anchor="w",
+            wraplength=344,
+        )
+        self.message.pack(fill="x", padx=14, pady=(6, 0))
+        self.hint = tk.Label(
+            self.win,
+            text="Pass the check in the opened browser; tracking resumes automatically.",
+            bg=PANEL,
+            fg=MUTED,
+            font=(FONT_FAMILY, 8),
+            justify="left",
+            anchor="w",
+            wraplength=344,
+        )
+        self.hint.pack(fill="x", padx=14, pady=(4, 0))
+
+        buttons = tk.Frame(self.win, bg=PANEL)
+        buttons.pack(fill="x", padx=14, pady=10)
+        self.check_button = tk.Button(
+            buttons,
+            text="Pass browser check",
+            bg=ACCENT,
+            fg=text_on(ACCENT),
+            activebackground=accent_active(ACCENT),
+            activeforeground=text_on(ACCENT),
+            relief="flat",
+            font=(FONT_FAMILY, 10, "bold"),
+            padx=14,
+            pady=4,
+            cursor="hand2",
+            command=self.open_check,
+        )
+        self.check_button.pack(side="left")
+        tk.Button(
+            buttons,
+            text="Later",
+            bg=PANEL,
+            fg=FG,
+            activebackground="#3a3d43",
+            activeforeground=FG,
+            relief="flat",
+            font=(FONT_FAMILY, 9),
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            command=self.dismiss,
+        ).pack(side="right")
+        self.win.update_idletasks()
+        self.width = max(CheckPopup.WIDTH, self.win.winfo_reqwidth())
+        self.height = max(150, self.win.winfo_reqheight() + 6)
+
+    def set_checked(self, checked_text):
+        self.message.config(
+            text=(
+                f"Site data is stale (checked {checked_text}).\n"
+                "gameta.gg now requires a browser check before live offers load."
+            )
+        )
+
+    def open_check(self):
+        ok, note = start_browser_check()
+        self.hint.config(text=note, fg=MUTED if ok else DANGER)
+        log("check popup: browser check requested")
+
+    def apply_accent(self, color):
+        self.title_label.config(fg=color)
+        self.check_button.config(
+            bg=color,
+            fg=text_on(color),
+            activebackground=accent_active(color),
+            activeforeground=text_on(color),
+        )
+
+    def dismiss(self):
+        if self.win.winfo_exists():
+            self.win.destroy()
+        self.app.dismiss_check_popup()
+
+    def close(self):
+        if self.win.winfo_exists():
+            self.win.destroy()
+        self.app.forget_check_popup()
+
+
 class StatusPanel:
     WIDTH = 330
     HEIGHT = 106
@@ -1247,6 +1591,8 @@ class App:
         self.selected_items = set()
         self.mode_buttons = {}
         self.codes_window = None
+        self.check_popup = None
+        self.check_popup_dismissed = False
 
         header = tk.Frame(self.root, bg=BG)
         header.pack(fill="x", padx=16, pady=(12, 0))
@@ -1475,6 +1821,8 @@ class App:
             panel.apply_accent(ACCENT)
         if self.codes_window is not None:
             self.codes_window.apply_accent()
+        if self.check_popup is not None:
+            self.check_popup.apply_accent(ACCENT)
         log(f"accent: {ACCENT}")
 
     def update_mode_buttons(self):
@@ -1590,6 +1938,11 @@ class App:
                     f"browser check required"
                 )
                 color = DANGER
+                self.show_check_popup(checked_text)
+            elif any(
+                not result.get("error") and not result.get("stale") for result in results
+            ):
+                self.clear_check_popup()
             self.status.config(text=status_text, fg=color)
             if first:
                 self.details.config(
@@ -1612,6 +1965,38 @@ class App:
             play_sound()
             for rack in payload["new"]:
                 self.enqueue_popup(rack)
+
+    def show_check_popup(self, checked_text):
+        if self.check_popup is not None and self.check_popup.win.winfo_exists():
+            self.check_popup.set_checked(checked_text)
+            return
+        if self.check_popup_dismissed:
+            return
+        popup = CheckPopup(self)
+        popup.set_checked(checked_text)
+        self.check_popup = popup
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        x = max(24, screen_width - popup.width - 24)
+        y = max(24, (screen_height - popup.height) // 2)
+        popup.win.geometry(f"{popup.width}x{popup.height}+{x}+{y}")
+        popup.win.deiconify()
+        log(f"check popup shown (checked {checked_text})")
+
+    def dismiss_check_popup(self):
+        self.check_popup = None
+        self.check_popup_dismissed = True
+
+    def forget_check_popup(self):
+        self.check_popup = None
+
+    def clear_check_popup(self):
+        self.check_popup_dismissed = False
+        if self.check_popup is not None:
+            popup = self.check_popup
+            self.check_popup = None
+            if popup.win.winfo_exists():
+                popup.win.destroy()
 
     def enqueue_popup(self, rack):
         if self.center_active or self.popups:

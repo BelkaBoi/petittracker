@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
+import android.webkit.CookieManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -41,7 +42,7 @@ public final class TrackerService extends Service {
     public static volatile boolean isRunning = false;
 
     private static final String BASE = "https://gameta.gg/petit-planet";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 17) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
+    static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 17) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
     private static final String CHANNEL_SERVICE = "tracker_service";
     private static final String CHANNEL_ALERTS = "code_alerts";
     private static final int SERVICE_ID = 1;
@@ -143,6 +144,22 @@ public final class TrackerService extends Service {
             TrackerStatus.status = status;
             TrackerStatus.details = details;
             updateServiceNotification(status);
+            boolean anyStale = false;
+            boolean anyFresh = false;
+            for (Result result : results) {
+                if (result.error == null && result.data != null) {
+                    if (result.data.stale) {
+                        anyStale = true;
+                    } else {
+                        anyFresh = true;
+                    }
+                }
+            }
+            if (anyStale && !anyFresh) {
+                overlay.showCheckRequired();
+            } else if (anyFresh) {
+                overlay.hideCheckRequired();
+            }
             if (!newRacks.isEmpty()) {
                 List<Rack> batch = new ArrayList<>(newRacks);
                 main.post(() -> {
@@ -216,6 +233,14 @@ public final class TrackerService extends Service {
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0");
         connection.setRequestProperty("Pragma", "no-cache");
+        try {
+            CookieManager.getInstance().setAcceptCookie(true);
+            String cookies = CookieManager.getInstance().getCookie(urlText);
+            if (cookies != null && !cookies.isEmpty()) {
+                connection.setRequestProperty("Cookie", cookies);
+            }
+        } catch (Exception ignored) {
+        }
         try {
             int code = connection.getResponseCode();
             InputStream stream = code >= 200 && code < 300
